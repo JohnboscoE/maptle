@@ -1,0 +1,44 @@
+{
+ "label": "testnet attestation 0d135a15, recorded 2026-12-17 from https://horizon-testnet.stellar.org/transactions/0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a",
+ "tx": {
+  "hash": "0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a",
+  "successful": true,
+  "ledger": 6294628,
+  "created_at": "2026-12-17T08:39:54Z",
+  "source_account": "GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV",
+  "memo_type": "hash",
+  "memo": "Y10sXMeusKGOdZMReDOwgPVE7iL9+2EYoBvH/ZXKw/0="
+ },
+ "ops": [
+  {
+   "type": "manage_data",
+   "name": "maptle:snapshot",
+   "value": "Y10sXMeusKGOdZMReDOwgPVE7iL9+2EYoBvH/ZXKw/0=",
+   "source_account": "GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV"
+  },
+  {
+   "type": "manage_data",
+   "name": "maptle:ledger",
+   "value": "NjYwNDEwODU=",
+   "source_account": "GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV"
+  },
+  {
+   "type": "manage_data",
+   "name": "CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO",
+   "value": "MlmIuAP1IOVpJ3FS3OjOcpAMSML1Mw00IMO4k36YzHM=",
+   "source_account": "GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV"
+  },
+  {
+   "type": "manage_data",
+   "name": "CCCCIQSDILITHMM7PBSLVDT5MISSY7R26MNZXCX4H7J5JQ5FPIYOGYFS",
+   "value": "ATyMUF0AhAhodWkBYdbb1WdyQSc5+RHVrrw0aM13O0w=",
+   "source_account": "GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV"
+  },
+  {
+   "type": "manage_data",
+   "name": "CAJJZSGMMM3PD7N33TAPHGBUGTB43OC73HVIK2L2G6BNGGGYOSSYBXBD",
+   "value": "NWfzRaalDOeNjWRI770/IAWEfi0Y8E5lLcTtb7849Gc=",
+   "source_account": "GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV"
+  }
+ ]
+}

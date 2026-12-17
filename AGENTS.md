@@ -21,7 +21,8 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 | `scripts/explore2-4.mjs` | Day-1 probe, run Dec 17. Answers in `MAPTLE.md` §8 and §12 |
 | `scripts/e2e-one-reserve.ts` | One real mainnet reserve scored end to end (live calls, not a test) |
 | `scripts/probe-stellar.mjs` | **Superseded.** Broken on `@stellar/stellar-sdk` 17; do not use or extend |
-| `packages/reader` | Done Dec 17: `source.ts` (only I/O; live + record/replay), `pool.ts` (discovery, pool reads), `oracle.ts` (wrapper, Reflector), `orderbook.ts` + `book.ts` (full depth via `/offers`), `decode.ts`, `assess.ts` (model input, price source, pool status, provenance, assumptions), `scanall.ts` (every pool + disclosure gate), `report.ts`, `cli.ts` (`npm start`). 89 tests, all offline |
+| `packages/reader` | Done Dec 17: `source.ts` (only I/O; live + record/replay), `pool.ts` (discovery, pool reads), `oracle.ts` (wrapper, Reflector), `orderbook.ts` + `book.ts` (full depth via `/offers`), `decode.ts`, `assess.ts` (model input, price source, pool status, provenance, assumptions), `scanall.ts` (every pool + disclosure gate), `report.ts`, `cli.ts` (`npm start`), `attest.ts` + `attest-cli.ts` (testnet attestations). All tests offline |
+| `snapshots/attested/`, `snapshots/attestations.json` | Each attested snapshot, byte for byte, and its testnet transaction. Never edit an attested file: `npm run verify` would fail |
 | `snapshots/latest.json` | Last clean live scan (offline fallback for judges). Written only when the disclosure gate is clear |
 | `packages/reader/fixtures/mainnet-2026-12-17.json` | Recorded mainnet snapshot (raw XDR + Horizon JSON). Re-record: `cd packages/reader && npm run record` |
 | `apps/web`, `packages/registry` | Not started |
@@ -30,7 +31,8 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 
 - John develops on **Windows with WSL or Git Bash**. Prefer WSL for anything Node/Rust.
 - Node **≥ 22.6** (TypeScript type stripping). Check with `node --version`.
-- From the repo root: `npm install`, then `npm start` (live scan, ~40 s; `SNAPSHOT_ONLY=1` for offline) and `npm test` (111 tests, no network).
+- From the repo root: `npm install`, then `npm start` (live scan, ~40 s; `SNAPSHOT_ONLY=1` for offline) and `npm test` (125 tests, no network). After a clean scan: `npm run attest` (testnet, needs `ATTEST_SECRET` in `.env`; `npm run attest:keygen` makes one) and `npm run verify`.
+- **The Windows clock on John's machine was ~3 h behind (Dec 17).** Never date anything from the local clock: use the ledger close time (`ledgerClosedAt`) or Horizon's time.
 - Reader tests replay `packages/reader/fixtures/`. Never call the network from a test: add data by re-recording (`npm run record` in `packages/reader`).
 - TypeScript runs by type stripping: use `import type` for types, `.ts` extensions in imports, no enums or parameter properties.
 - Mainnet RPC: SDF runs no public mainnet RPC. Keyless endpoints that worked Dec 17: `https://mainnet.sorobanrpc.com` (default) and `https://soroban-rpc.mainnet.stellar.gateway.fm`. Override with `RPC_URL`. Horizon defaults to `https://horizon.stellar.org`.
@@ -57,9 +59,10 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 2. ~~Build `packages/reader`~~ — **core done Dec 17** (`assessOne` scores one target end to end; live run matches the replay).
 3. ~~`scanAll` + `npm start`~~ — **done Dec 17.**
 4. ~~Close Q7~~ — **done Dec 17.** Both deployed wrappers compare the latest Reflector price with the previous one (`VERIFIED_WRAPPERS` in `known.ts`); guard = `self`, `windows: 2`.
-5. **Next:** testnet attestations of the snapshot hash (by Dec 22).
-6. UI, then README and docs, then the fresh-clone test.
-7. Still-open questions that change numbers: Q6 (Reflector empty windows), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
+5. ~~Testnet attestations~~ — **done Dec 17.** First tx `0d135a15…` (MAPTLE.md §10). Re-attest after each committed rescan.
+6. **Next:** decision gate (registry contract or not), then UI.
+7. UI, then README and docs (put the transaction hashes in the README), then the fresh-clone test.
+8. Still-open questions that change numbers: Q6 (Reflector empty windows), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
 
 ## Hard rules
 

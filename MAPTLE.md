@@ -58,7 +58,7 @@ MAPTLE reads live Stellar order books and lending-pool configurations and comput
 | Pool / reserve / oracle reader | ✅ `packages/reader`: pool config and reserves, oracle wrapper config, Reflector prices. 50 tests against a recorded mainnet snapshot |
 | Order book reader (asks + bids) | ✅ `packages/reader` (`decodeOrderBook`): drops zero-price dust, converts bids to units |
 | End-to-end scoring | ✅ `npm start` scans every discovered pool (142 results, ~40 s), prints a report and writes `snapshots/latest.json`. Full-depth books via `/offers` paging. Disclosure gate blocks the snapshot on any live CRITICAL/HIGH |
-| On-chain artifact (attestation or registry contract) | ⬜ Not started — decision gate on Dec 22 |
+| On-chain artifact (attestation or registry contract) | ✅ Floor shipped Dec 17: `npm run attest` publishes a testnet attestation of the snapshot; `npm run verify` checks it. First: tx `0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a` (snapshot of mainnet ledger 66,041,085). Registry contract still open (decision gate Dec 22) |
 | Web UI | ⬜ Not started |
 | Real (non-illustrative) numbers | ✅ One reserve scored end to end from live data (`scripts/e2e-one-reserve.ts`, §8) |
 
@@ -456,7 +456,12 @@ State these in the README. A stated limit is more credible than one a judge find
 
 A read-only scanner has no contract IDs or transaction hashes of its own. To meet the rule unambiguously:
 
-- **Floor (no Rust, ~½ day):** each scan publishes an attestation on testnet — `manage_data` entries keyed by pool, holding a hash of the scan report. Gives verifiable transaction hashes; anyone can check a published report was not altered.
+- **Floor (no Rust, ~½ day):** each scan publishes an attestation on testnet — `manage_data` entries keyed by pool, holding a hash of the scan report. Gives verifiable transaction hashes; anyone can check a published report was not altered. **✅ Done Dec 17** (`packages/reader/src/attest.ts`, `attest-cli.ts`):
+  - One transaction per snapshot. Memo (hash) = sha256 of the snapshot file, byte for byte, so `sha256sum` reproduces it. Data entries: `maptle:snapshot` (same 32 bytes), `maptle:ledger` (mainnet ledger, as text), and one per pool, named by the pool contract ID and holding the sha256 of that pool's section (`poolSection`: compact JSON of ledger, pool, its results and skips).
+  - `npm run attest` refuses while `liveFindings()` is non-empty, copies the file to `snapshots/attested/<ledger>.json` and appends the transaction to `snapshots/attestations.json`. Time bounds and timestamps come from Horizon, not the local clock (a machine clock 3 h behind caused `tx_too_late`).
+  - `npm run verify` recomputes every hash and compares it with the transaction on testnet Horizon. Altering one number in a snapshot fails the memo, `maptle:snapshot` and that pool's entry, and no other pool's.
+  - First attestation: tx [`0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a`](https://stellar.expert/explorer/testnet/tx/0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a), testnet ledger 6,294,628, account `GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV`, snapshot sha256 `635d2c5c…`.
+  - Risk: testnet is reset from time to time, which erases these transactions. Re-attest after a reset; the snapshot copies and the hashes in `attestations.json` stay in the repo.
 - **Target (small Rust contract, ~1½ days):** a Soroban **risk registry** storing each reserve's tier, safe anchored cap and safe listing size, readable by other contracts and front ends. Gives a contract ID and makes the outputs composable.
 
 ---
@@ -548,7 +553,7 @@ maptle/
 npm install
 npm start                    # live mainnet scan (~40 s) → report → snapshots/latest.json
 SNAPSHOT_ONLY=1 npm start    # report from the bundled snapshot, no network
-npm test                     # 111 tests, offline (recorded mainnet fixture)
+npm test                     # 125 tests, offline (recorded mainnet and testnet fixtures)
 cd packages/reader && npm run record   # re-record the fixture from mainnet
 ```
 
@@ -571,7 +576,8 @@ node --experimental-strip-types e2e-one-reserve.ts      # one real reserve score
 | `RPC_URL` | Mainnet Stellar RPC. Default `https://mainnet.sorobanrpc.com` (implemented) | No |
 | `HORIZON_URL` | Default `https://horizon.stellar.org` (implemented) | No |
 | `SNAPSHOT_ONLY` | `1` = report from the bundled snapshot without network (implemented) | No |
-| `ATTEST_SECRET` | Testnet key for publishing attestations | **Yes — never committed** |
+| `ATTEST_SECRET` | Testnet key for publishing attestations. `npm run attest:keygen` creates and funds one (friendbot) and writes it to `.env` | **Yes — never committed** |
+| `ATTEST_HORIZON_URL` | Testnet Horizon for attest/verify. Default `https://horizon-testnet.stellar.org` | No |
 
 ---
 
