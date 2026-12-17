@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ExternalLink, FileCheck2, Info, Landmark, ShieldCheck } from 'lucide-react';
 import { SliderRevolutionHero, CYMATIC_DEMO_KEY } from '@/components/ui/cymatic-particle-hero';
+import { GlassSidebar, type SidebarGroup } from '@/components/ui/liquid-glass-expandable-sidebar';
 import { cn } from '@/lib/utils';
 import {
   snapshot, attestation, lines, poolName, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
@@ -77,14 +78,61 @@ const closed = snapshot.ledgerClosedAt
   ? new Date(snapshot.ledgerClosedAt).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC'
   : null;
 
+const NAV: SidebarGroup[] = [
+  { id: 'scan', label: 'This scan', items: [{ id: 'overview', label: 'What MAPTLE checks', href: '#overview', icon: <Info /> }] },
+  {
+    id: 'pools', label: 'Pools',
+    items: snapshot.pools.map(p => ({ id: `pool-${p.id}`, label: poolName(p), href: `#pool-${p.id}`, icon: <Landmark /> })),
+  },
+  { id: 'proof', label: 'Proof', items: [{ id: 'verify', label: 'Check the numbers', href: '#verify', icon: <ShieldCheck /> }] },
+];
+const SECTION_IDS = NAV.flatMap(g => g.items.map(i => i.id));
+
+/** The section nearest the top of the viewport, for the sidebar's highlight. */
+function useSectionInView(ids: string[]) {
+  const [active, setActive] = useState<string>();
+  useEffect(() => {
+    const els = ids.map(id => document.getElementById(id)).filter((e): e is HTMLElement => !!e);
+    const seen = new Map<string, boolean>();
+    const observer = new IntersectionObserver(entries => {
+      for (const e of entries) seen.set(e.target.id, e.isIntersecting);
+      const first = ids.find(id => seen.get(id));
+      if (first) setActive(first);
+    }, { rootMargin: '-15% 0px -55% 0px' });
+    els.forEach(el => observer.observe(el));
+    return () => observer.disconnect();
+  }, [ids]);
+  return active;
+}
+
+const wide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
+
 export default function App() {
   const [all, setAll] = useState(false);
+  const active = useSectionInView(SECTION_IDS);
   return (
     <div className="min-h-svh bg-background text-foreground">
       <SliderRevolutionHero embedKey={HERO_KEY} ariaLabel="Animated particle sculpture" placeholderClassName="h-[60svh] min-h-[420px]" />
 
-      <main className="mx-auto max-w-6xl px-5 pb-24 pt-14 sm:px-8">
-        <header className="max-w-[68ch]">
+      <div className="mx-auto flex max-w-7xl gap-6 px-3 sm:gap-10 sm:px-6">
+      <aside className="sticky top-4 z-10 mt-14 self-start">
+        <GlassSidebar
+          brand={{ name: 'MAPTLE', caption: 'Stellar lending risk', mark: <span className="type-wide text-sm font-extrabold">M</span> }}
+          groups={NAV}
+          activeId={active}
+          defaultExpanded={wide()}
+          label="Page sections"
+          searchPlaceholder="Find a pool"
+          style={{ ['--gn-sidebar-inset' as string]: '32px' }}
+          footer={{
+            label: 'Attested scan', caption: `Ledger ${snapshot.ledger.toLocaleString('en-US')}`,
+            href: explorer.testnetTx(attestation.txHash), avatar: <FileCheck2 />,
+          }}
+        />
+      </aside>
+
+      <main className="min-w-0 flex-1 pb-24 pt-14">
+        <header id="overview" className="max-w-[68ch] scroll-mt-6">
           <h1 className="type-wide text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
             How much collateral can a Stellar lending pool safely accept?
           </h1>
@@ -113,9 +161,9 @@ export default function App() {
         </div>
 
         {snapshot.pools.map(pool => (
-          <section key={pool.id} aria-labelledby={`pool-${pool.id}`} className="mt-10">
+          <section key={pool.id} id={`pool-${pool.id}`} aria-labelledby={`pool-title-${pool.id}`} className="mt-10 scroll-mt-6">
             <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <h3 id={`pool-${pool.id}`} className="text-xl font-bold">{poolName(pool)}</h3>
+              <h3 id={`pool-title-${pool.id}`} className="text-xl font-bold">{poolName(pool)}</h3>
               <span className="text-sm text-muted-foreground">Blend {pool.version}, {poolStatus(pool.status).toLowerCase()}</span>
               <a href={explorer.mainnetContract(pool.id)} className="inline-flex items-center gap-1 text-sm underline decoration-border underline-offset-4 hover:decoration-foreground">
                 {short(pool.id)} <ExternalLink aria-hidden className="size-3.5" /><span className="sr-only">(opens Stellar Expert)</span>
@@ -131,8 +179,8 @@ export default function App() {
           one yet. "What if" rows are hypothetical: the pool does not list the asset at that factor.
         </p>
 
-        <section aria-labelledby="verify" className="mt-16 max-w-[72ch]">
-          <h2 id="verify" className="type-wide border-b-2 border-foreground pb-3 text-2xl font-bold">Check these numbers yourself</h2>
+        <section id="verify" aria-labelledby="verify-title" className="mt-16 max-w-[72ch] scroll-mt-6">
+          <h2 id="verify-title" className="type-wide border-b-2 border-foreground pb-3 text-2xl font-bold">Check these numbers yourself</h2>
           <p className="mt-5 leading-relaxed">
             The scan file's SHA-256 is written to the Stellar testnet, so anyone can confirm it has not
             changed since it was published.
@@ -155,6 +203,7 @@ export default function App() {
           </p>
         </section>
       </main>
+      </div>
     </div>
   );
 }
