@@ -58,7 +58,7 @@ MAPTLE reads live Stellar order books and lending-pool configurations and comput
 | Pool / reserve / oracle reader | ✅ `packages/reader`: pool config and reserves, oracle wrapper config, Reflector prices. 50 tests against a recorded mainnet snapshot |
 | Order book reader (asks + bids) | ✅ `packages/reader` (`decodeOrderBook`): drops zero-price dust, converts bids to units |
 | End-to-end scoring | ✅ `npm start` scans every discovered pool (142 results, ~40 s), prints a report and writes `snapshots/latest.json`. Full-depth books via `/offers` paging. Disclosure gate blocks the snapshot on any live CRITICAL/HIGH |
-| On-chain artifact (attestation or registry contract) | ✅ Floor shipped Dec 17: `npm run attest` publishes a testnet attestation of the snapshot; `npm run verify` checks it. First: tx `0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a` (snapshot of mainnet ledger 66,041,085). Registry contract still open (decision gate Dec 22) |
+| On-chain artifact (attestation or registry contract) | ✅ Floor shipped Dec 17: `npm run attest` publishes a testnet attestation of the snapshot; `npm run verify` checks it. First: tx `0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a` (snapshot of mainnet ledger 66,041,085). ✅ Registry contract deployed Dec 17: `CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4` on testnet, 71 records of that snapshot, all verified (`npm run registry:verify`) |
 | Web UI | ⬜ Not started |
 | Real (non-illustrative) numbers | ✅ One reserve scored end to end from live data (`scripts/e2e-one-reserve.ts`, §8) |
 
@@ -462,7 +462,12 @@ A read-only scanner has no contract IDs or transaction hashes of its own. To mee
   - `npm run verify` recomputes every hash and compares it with the transaction on testnet Horizon. Altering one number in a snapshot fails the memo, `maptle:snapshot` and that pool's entry, and no other pool's.
   - First attestation: tx [`0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a`](https://stellar.expert/explorer/testnet/tx/0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a), testnet ledger 6,294,628, account `GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV`, snapshot sha256 `635d2c5c…`.
   - Risk: testnet is reset from time to time, which erases these transactions. Re-attest after a reset; the snapshot copies and the hashes in `attestations.json` stay in the repo.
-- **Target (small Rust contract, ~1½ days):** a Soroban **risk registry** storing each reserve's tier, safe anchored cap and safe listing size, readable by other contracts and front ends. Gives a contract ID and makes the outputs composable.
+- **Target (small Rust contract, ~1½ days):** a Soroban **risk registry** storing each reserve's tier, safe anchored cap and safe listing size, readable by other contracts and front ends. Gives a contract ID and makes the outputs composable. **✅ Done Dec 17** (`packages/registry`, soroban-sdk 30):
+  - Contract [`CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4`](https://stellar.expert/explorer/testnet/contract/CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4) on testnet; wasm `a58305a0…` (14 KB, copy in `packages/registry/deployed/`), admin = the attestation account. No upgrade function.
+  - One record per (pool, collateral, debt, scenario): tier, safe size, binding limit and max safe liquidity under the deployed guard and under the anchored fix, the safe anchored cap, the c_factor and whether SDEX prices it. Stamped with the mainnet ledger and the snapshot sha256 (= the attestation memo). Read with `get(key)` or `get_current(key)` (only records of the latest publication); `latest()` names the publication.
+  - Records are stored under sha256 of the key: three addresses make a 288-byte key, over the 250-byte limit.
+  - Only an attested snapshot is published (`npm run registry:publish`); `npm run registry:verify` reads every record back and compares it byte for byte. First publication: 71 records in 4 transactions, recorded in `snapshots/registry.json`.
+  - Build needs `stellar` ≥ 30 (`npm run registry:build`). On Windows GNU, install it with `cargo install --locked stellar-cli --no-default-features`: the default `wasm-opt` feature fails to link.
 
 ---
 

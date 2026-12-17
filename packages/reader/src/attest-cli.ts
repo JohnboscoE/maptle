@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Horizon, Keypair, Networks } from '@stellar/stellar-sdk';
-import { digestSnapshot, buildAttestation, verifyAttestation, assertPublishable, type HorizonOp } from './attest.ts';
+import { digestSnapshot, buildAttestation, verifyAttestation, assertPublishable, txHashHex, type HorizonOp } from './attest.ts';
 import { retry } from './retry.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
@@ -71,7 +71,7 @@ async function publish() {
     const account = await retry(() => server.loadAccount(kp.publicKey()));
     const tx = buildAttestation(d, account, PASSPHRASE, await retry(() => server.fetchTimebounds(300)));
     tx.sign(kp);
-    hash = tx.hash().toString('hex');
+    hash = txHashHex(tx);
     // Resubmitting the same signed envelope is safe: the sequence number lets it apply once.
     for (let i = 1, done = false; !done; i++) {
       try {

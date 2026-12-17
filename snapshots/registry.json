@@ -1,0 +1,22 @@
+{
+ "network": "testnet",
+ "contractId": "CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4",
+ "wasmHash": "a58305a09e3cf0b3085f98894d52126c283da33f25052e3989631dff365e300c",
+ "wasm": "packages/registry/deployed/maptle_registry-a58305a0.wasm",
+ "admin": "GABD5JDSO6AGG5DOITPYJJKGNDULC5AHABHIEZ4V3KYL6TPNTERHRHXV",
+ "uploadTx": "a884d0bc568dee9d07fbca6c80e9d377569b89f64f359e1a28fef2d638e0a3b3",
+ "createTx": "81b18d3ae400469867fd7987c0735f327c70f5ff6adcaf84d4c304c42776012e",
+ "publications": [
+  {
+   "sha256": "635d2c5cc7aeb0a18e7593117833b080f544ee22fdfb6118a01bc7fd95cac3fd",
+   "ledger": 66041085,
+   "entries": 71,
+   "txs": [
+    "2cbf7b4e6291dfc4f1060fdbad761aa075d858f0370459db4afd76cd1d78ab73",
+    "0df9386f01796c0d4aa587d0207fa01de671ce2dc61b3c4cc7f9e97858ce3f87",
+    "62ac8e3c48813c4d778bbd4a1fb8a760c9f6fd1ab2a050c51a66b582a79acc29",
+    "0c8da919838f714afd1b974f8072851a8033bf1a3eb7707c3a276d1f156c46c4"
+   ]
+  }
+ ]
+}

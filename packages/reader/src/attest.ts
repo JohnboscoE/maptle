@@ -71,6 +71,9 @@ export function buildAttestation(d: Digest, source: Account, networkPassphrase: 
   return (timebounds ? b : b.setTimeout(300)).build();
 }
 
+/** A transaction's hash as hex. stellar-sdk v17 returns a Uint8Array, whose own toString gives "1,2,3". */
+export const txHashHex = (tx: Transaction) => Buffer.from(tx.hash()).toString('hex');
+
 export interface HorizonTx { successful: boolean; memo_type: string; memo?: string }
 export interface HorizonOp { type: string; name?: string; value?: string }
 

@@ -15,7 +15,7 @@ import {
   type Transaction,
 } from '@stellar/stellar-sdk';
 import { registryEntries, entryVal, keyVal, riskVal, type RegistryEntry } from './registry.ts';
-import { assertPublishable } from './attest.ts';
+import { assertPublishable, txHashHex } from './attest.ts';
 import { retry } from './retry.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
@@ -57,7 +57,7 @@ async function build(kp: Keypair, op: xdr.Operation): Promise<Transaction> {
 async function submit(kp: Keypair, op: xdr.Operation): Promise<{ hash: string; retval?: xdr.ScVal }> {
   const tx = await server.prepareTransaction(await build(kp, op));
   tx.sign(kp);
-  const hash = tx.hash().toString('hex');
+  const hash = txHashHex(tx);
   const sent = await retry(() => server.sendTransaction(tx));
   if (sent.status === 'ERROR') throw new Error(`testnet rejected ${hash}: ${JSON.stringify(sent.errorResult ?? sent)}`);
   for (let i = 0; i < 30; i++) {
@@ -177,4 +177,4 @@ async function verify() {
 const cmd = process.argv[2];
 const run = { deploy, publish, verify }[cmd as 'deploy' | 'publish' | 'verify'];
 if (!run) { console.error('usage: registry-cli.ts deploy | publish | verify'); process.exit(2); }
-await run().catch(e => { console.error((e as Error).message); process.exit(1); });
+await run().catch(e => { console.error(process.env.DEBUG ? e : (e as Error).message); process.exit(1); });

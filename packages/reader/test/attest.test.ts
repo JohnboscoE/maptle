@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Keypair, Account, Networks } from '@stellar/stellar-sdk';
-import { digestSnapshot, buildAttestation, verifyAttestation, assertPublishable, SNAPSHOT_KEY, LEDGER_KEY } from '../src/attest.ts';
+import { digestSnapshot, buildAttestation, verifyAttestation, assertPublishable, txHashHex, SNAPSHOT_KEY, LEDGER_KEY } from '../src/attest.ts';
 
 const bytes = readFileSync(new URL('../../../snapshots/latest.json', import.meta.url));
 const snap = JSON.parse(bytes.toString('utf8'));
@@ -98,4 +98,9 @@ test('replay: the recorded testnet attestation verifies against the attested sna
   assert.equal(d.snapshot.toString('hex'), a.sha256);
   assert.equal(rec.tx.source_account, a.account);
   assert.deepEqual(verifyAttestation(d, rec.tx, rec.ops), []);
+});
+
+test('a transaction hash is 64 hex characters (the SDK returns a Uint8Array)', () => {
+  const tx = buildAttestation(digestSnapshot(bytes), new Account(Keypair.random().publicKey(), '1'), Networks.TESTNET, { minTime: 0, maxTime: 0 });
+  assert.match(txHashHex(tx), /^[0-9a-f]{64}$/);
 });

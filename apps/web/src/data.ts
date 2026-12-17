@@ -2,6 +2,7 @@
 // (snapshots/attestations.json). Every number below comes from that file.
 
 import attestations from '../../../snapshots/attestations.json';
+import registryLog from '../../../snapshots/registry.json';
 
 const files = import.meta.glob('../../../snapshots/attested/*.json', { eager: true, import: 'default' }) as Record<string, Snapshot>;
 
@@ -16,6 +17,9 @@ export interface Pool { id: string; version: string; status: number | null; foun
 export interface Snapshot { ledger: number; ledgerClosedAt?: string; pools: Pool[]; results: Row[] }
 
 export const attestation = attestations[attestations.length - 1];
+/** The registry contract, if this snapshot has been published to it. */
+export const registry = registryLog.publications.some(p => p.sha256 === attestation.sha256)
+  ? { contractId: registryLog.contractId, wasmHash: registryLog.wasmHash } : null;
 const path = Object.keys(files).find(p => p.endsWith(`/${attestation.ledger}.json`));
 if (!path) throw new Error(`attested snapshot ${attestation.file} is missing`);
 export const snapshot = files[path];
@@ -62,4 +66,5 @@ export const short = (id: string) => `${id.slice(0, 6)}…${id.slice(-4)}`;
 export const explorer = {
   mainnetContract: (id: string) => `https://stellar.expert/explorer/public/contract/${id}`,
   testnetTx: (h: string) => `https://stellar.expert/explorer/testnet/tx/${h}`,
+  testnetContract: (id: string) => `https://stellar.expert/explorer/testnet/contract/${id}`,
 };

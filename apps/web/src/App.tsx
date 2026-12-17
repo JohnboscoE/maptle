@@ -3,7 +3,7 @@ import { ExternalLink, FileCheck2, Info, Landmark, ShieldCheck } from 'lucide-re
 import { GlassSidebar, type SidebarGroup } from '@/components/ui/liquid-glass-expandable-sidebar';
 import { cn } from '@/lib/utils';
 import {
-  snapshot, attestation, lines, poolName, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
+  snapshot, attestation, registry, lines, poolName, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
 } from './data';
 
 import { AttackSequence } from './components/attack-sequence';
@@ -208,10 +208,25 @@ export default function App() {
             <dd className="break-all">{attestation.file}</dd>
             <dt className="text-muted-foreground">SHA-256</dt>
             <dd className="break-all">{attestation.sha256}</dd>
+            {registry && <>
+              <dt className="text-muted-foreground">Registry contract</dt>
+              <dd>
+                <a href={explorer.testnetContract(registry.contractId)} className="inline-flex items-center gap-1 break-all underline decoration-border underline-offset-4 hover:decoration-foreground">
+                  {short(registry.contractId)} <ExternalLink aria-hidden className="size-3.5" />
+                </a>
+              </dd>
+            </>}
           </dl>
+          {registry && (
+            <p className="mt-5 leading-relaxed">
+              Every row above is also stored in the registry contract on testnet, stamped with the same SHA-256,
+              so other contracts and apps can read a pool's limits on chain with <code className="rounded bg-muted px-1.5 py-0.5">get_current</code>.
+            </p>
+          )}
           <p className="mt-5 leading-relaxed">
             From a clone of the repository, <code className="rounded bg-muted px-1.5 py-0.5">npm run verify</code> recomputes
-            every hash and compares it with the transaction.
+            every hash and compares it with the transaction{registry && <>, and <code className="rounded bg-muted px-1.5 py-0.5">npm run registry:verify</code> reads
+            every record back from the contract</>}.
           </p>
         </section>
       </main>

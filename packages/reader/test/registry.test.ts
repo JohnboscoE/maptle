@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { scValToNative } from '@stellar/stellar-sdk';
-import { registryEntries, entryVal, fixed7 } from '../src/registry.ts';
+import { scValToNative, xdr } from '@stellar/stellar-sdk';
+import { registryEntries, entryVal, riskVal, fixed7 } from '../src/registry.ts';
 
 const snap = JSON.parse(readFileSync(new URL('../../../snapshots/attested/66041085.json', import.meta.url), 'utf8'));
 const entries = registryEntries(snap);
@@ -51,4 +51,22 @@ test('entries encode as contracttype values: sorted field symbols, enums as [var
   const native = scValToNative(v);
   assert.ok(['Actual', 'WhatIf'].includes(native.key.scenario[0]));
   assert.ok(['NotApplicable', 'Ok', 'Watch', 'High', 'Critical'].includes(native.risk.deployed.tier[0]));
+});
+
+// Recorded from the deployed contract on testnet (simulation of latest() and get_current()).
+test('replay: the deployed registry returns exactly the risk we encode, stamped with the attested snapshot', () => {
+  const rec = JSON.parse(readFileSync(new URL('../fixtures/registry-testnet-2026-12-17.json', import.meta.url), 'utf8'));
+  const atts = JSON.parse(readFileSync(new URL('../../../snapshots/attestations.json', import.meta.url), 'utf8'));
+  const sha = atts[atts.length - 1].sha256;
+
+  const latest = scValToNative(xdr.ScVal.fromXDR(rec.latest.xdr, 'base64'));
+  assert.equal(Buffer.from(latest.snapshot).toString('hex'), sha);
+  assert.equal(latest.entries, entries.length);
+  assert.equal(latest.ledger, snap.ledger);
+
+  const record = xdr.ScVal.fromXDR(rec.getCurrent.xdr, 'base64') as any;
+  const risk = record.map.find((f: any) => String(f.key.sym) === 'risk').val;
+  const expected = entries.find(e => JSON.stringify(e.key) === JSON.stringify(rec.key))!;
+  assert.equal(risk.toXDR('base64'), riskVal(expected.risk).toXDR('base64'));
+  assert.equal(scValToNative(record).ledger, snap.ledger);
 });

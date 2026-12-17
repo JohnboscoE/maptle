@@ -25,7 +25,7 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 | `snapshots/attested/`, `snapshots/attestations.json` | Each attested snapshot, byte for byte, and its testnet transaction. Never edit an attested file: `npm run verify` would fail |
 | `snapshots/latest.json` | Last clean live scan (offline fallback for judges). Written only when the disclosure gate is clear |
 | `packages/reader/fixtures/mainnet-2026-12-17.json` | Recorded mainnet snapshot (raw XDR + Horizon JSON). Re-record: `cd packages/reader && npm run record` |
-| `packages/registry` | Soroban risk registry (soroban-sdk 30). `npm run registry:test` (= `cargo test --lib`; plain `cargo test` hangs linking the DLL on windows-gnu). Building the wasm needs stellar-cli ≥ 30 (`npm run registry:build`) |
+| `packages/registry` | Soroban risk registry (soroban-sdk 30). `npm run registry:test` (= `cargo test --lib`; plain `cargo test` hangs linking the DLL on windows-gnu). Building the wasm needs stellar-cli ≥ 30 (`npm run registry:build`; on Windows GNU install with `--no-default-features`). **Deployed Dec 17** on testnet: `CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4`, 71 records verified. Deploy/publish/verify: `npm run registry:deploy|publish|verify` (record in `snapshots/registry.json`) |
 | `apps/web` | Started Dec 17: React + Vite + Tailwind 4, shadcn structure (`src/components/ui`, `@` = `src`). Shows the latest attested snapshot. `npm run web`. Landing = `src/components/attack-sequence.tsx`: the attack MAPTLE prices, animated on the best-ratio critical USDC pair from the attested snapshot (book shape illustrative). Sidebar = `liquid-glass-expandable-sidebar.tsx`. `cymatic-particle-hero.tsx` (Slider Revolution embed) is kept but unused |
 
 **Frontend rule (John, Dec 17):** every frontend opens with a landing animation of what the product really does, driven by real data, with a static end state under reduced motion.
@@ -43,6 +43,7 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 
 ## What the probe established (details in `MAPTLE.md` §6, §8, §12)
 
+- **SDK 17 hashes are Uint8Array:** `tx.hash().toString('hex')` gives "1,2,3…". Use `txHashHex(tx)` (attest.ts).
 - **SDK 17 XDR shape:** ledger entries are plain fields (`entry.val.contractData.val.instance`), and enums are properties, not functions. Old `.contractData()`-style code fails. `new Contract(id).getFootprint()` gives the instance key.
 - **Reads need no funded account.** Simulate with `new Account(Keypair.random().publicKey(), '0')`.
 - **Pool reads:** `get_config`, `get_reserve_list`, `get_reserve(asset)`, `get_admin`. Factors (`c_factor`, `l_factor`, `max_util`) are 7-decimal; `b_rate` / `d_rate` are 12-decimal; supplies are in token base units.
@@ -63,7 +64,8 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 3. ~~`scanAll` + `npm start`~~ — **done Dec 17.**
 4. ~~Close Q7~~ — **done Dec 17.** Both deployed wrappers compare the latest Reflector price with the previous one (`VERIFIED_WRAPPERS` in `known.ts`); guard = `self`, `windows: 2`.
 5. ~~Testnet attestations~~ — **done Dec 17.** First tx `0d135a15…` (MAPTLE.md §10). Re-attest after each committed rescan.
-6. **Next:** decision gate (registry contract or not), then UI.
+6. ~~Registry contract~~ — **done Dec 17** (decided early; MAPTLE.md §10). Re-publish after each attested rescan.
+6a. **Next:** UI polish on real data, README with the contract ID and transaction hashes.
 7. UI, then README and docs (put the transaction hashes in the README), then the fresh-clone test.
 8. Still-open questions that change numbers: Q6 (Reflector empty windows), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
 
