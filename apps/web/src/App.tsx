@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, FileCheck2, Info, Landmark, ShieldCheck } from 'lucide-react';
-import { SliderRevolutionHero, CYMATIC_DEMO_KEY } from '@/components/ui/cymatic-particle-hero';
 import { GlassSidebar, type SidebarGroup } from '@/components/ui/liquid-glass-expandable-sidebar';
 import { cn } from '@/lib/utils';
 import {
   snapshot, attestation, lines, poolName, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
 } from './data';
 
-// Your own module's key (see the top of cymatic-particle-hero.tsx). Until it is set, the hero plays
-// Slider Revolution's demo module, whose words are theirs, not MAPTLE's.
-const HERO_KEY = import.meta.env.VITE_SR_EMBED_KEY || CYMATIC_DEMO_KEY;
+import { AttackSequence } from './components/attack-sequence';
 
 const TIER: Record<string, { label: string; dot: string }> = {
   CRITICAL: { label: 'Critical', dot: 'bg-tier-critical' },
@@ -112,7 +109,24 @@ export default function App() {
   const active = useSectionInView(SECTION_IDS);
   return (
     <div className="min-h-svh bg-background text-foreground">
-      <SliderRevolutionHero embedKey={HERO_KEY} ariaLabel="Animated particle sculpture" placeholderClassName="h-[60svh] min-h-[420px]" />
+      <section aria-labelledby="landing-title" className="border-b border-border">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-14 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-20">
+          <div className="max-w-[44ch]">
+            <h1 id="landing-title" className="type-wide text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
+              How much collateral can a Stellar lending pool safely accept?
+            </h1>
+            <p className="mt-6 text-lg leading-relaxed">
+              MAPTLE prices the attack on the right for every collateral in every Blend pool it finds: what
+              it costs to push the oracle price, and what a borrower could take out once it moves.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#pools" className="rounded-md bg-foreground px-4 py-2.5 font-semibold text-background hover:bg-foreground/90">See every pool</a>
+              <a href="#verify" className="rounded-md border border-foreground px-4 py-2.5 font-semibold hover:bg-card">Check the numbers</a>
+            </div>
+          </div>
+          <AttackSequence />
+        </div>
+      </section>
 
       <div className="mx-auto flex max-w-7xl gap-6 px-3 sm:gap-10 sm:px-6">
       <aside className="sticky top-4 z-10 mt-14 self-start">
@@ -133,10 +147,8 @@ export default function App() {
 
       <main className="min-w-0 flex-1 pb-24 pt-14">
         <header id="overview" className="max-w-[68ch] scroll-mt-6">
-          <h1 className="type-wide text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
-            How much collateral can a Stellar lending pool safely accept?
-          </h1>
-          <p className="mt-6 text-lg leading-relaxed">
+          <h2 className="type-wide text-2xl font-bold">What MAPTLE checks</h2>
+          <p className="mt-4 text-lg leading-relaxed">
             Blend pools value collateral with an oracle price. MAPTLE reads each pool and the live order book
             behind its oracle, and finds the most collateral a pool can accept before pushing the price up
             costs less than what a borrower could take out.
@@ -149,7 +161,7 @@ export default function App() {
         </header>
 
         <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-b-2 border-foreground pb-3">
-          <h2 className="type-wide text-2xl font-bold">Pools</h2>
+          <h2 id="pools" className="type-wide scroll-mt-6 text-2xl font-bold">Pools</h2>
           <button
             type="button"
             onClick={() => setAll(a => !a)}
