@@ -57,7 +57,7 @@ MAPTLE reads live Stellar order books and lending-pool configurations and comput
 | Pool discovery | ✅ `packages/reader` (`discoverPools`): backstop reward zones + Blend's published list, each verified with `is_pool`. Finds 3 V2/v2.1 pools. Factory storage can't enumerate pools (Q2) |
 | Pool / reserve / oracle reader | ✅ `packages/reader`: pool config and reserves, oracle wrapper config, Reflector prices. 50 tests against a recorded mainnet snapshot |
 | Order book reader (asks + bids) | ✅ `packages/reader` (`decodeOrderBook`): drops zero-price dust, converts bids to units |
-| End-to-end scoring | ✅ `assessOne` scores one reserve with full provenance and listed assumptions. Not yet looped over every pool |
+| End-to-end scoring | ✅ `npm start` scans every discovered pool (142 results, ~40 s), prints a report and writes `snapshots/latest.json`. Full-depth books via `/offers` paging. Disclosure gate blocks the snapshot on any live CRITICAL/HIGH |
 | On-chain artifact (attestation or registry contract) | ⬜ Not started — decision gate on Dec 22 |
 | Web UI | ⬜ Not started |
 | Real (non-illustrative) numbers | ✅ One reserve scored end to end from live data (`scripts/e2e-one-reserve.ts`, §8) |
@@ -224,7 +224,7 @@ A stateless, read-only pipeline. Clone, install, run against mainnet, see real n
 | Pool | ID | Source | Reserves (Dec 17) |
 |---|---|---|---|
 | v2.1 reward-zone pool | `CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO` | Chain: v2.1 backstop `RZ`; `is_pool` = true on the v2.1 factory | XLM, USDC, EURC. Status 0 |
-| YieldBloxV2 (Feb incident pool) | `CCCCIQSDILITHMM7PBSLVDT5MISSY7R26MNZXCX4H7J5JQ5FPIYOGYFS` | `blend-utils` (`YieldBloxV2`) | XLM, USDC, EURC, AQUA, USDGLO, USTRY, CETES, PYUSD. **USTRY and CETES `c_factor` = 0.** Status 3 (meaning not yet verified against Blend's status enum) |
+| YieldBloxV2 (Feb incident pool) | `CCCCIQSDILITHMM7PBSLVDT5MISSY7R26MNZXCX4H7J5JQ5FPIYOGYFS` | `blend-utils` (`YieldBloxV2`) | XLM, USDC, EURC, AQUA, USDGLO, USTRY, CETES, PYUSD. **USTRY and CETES `c_factor` = 0.** Status 3 = **On-Ice: borrowing disabled** |
 | FixedV2 | `CAJJZSGMMM3PD7N33TAPHGBUGTB43OC73HVIK2L2G6BNGGGYOSSYBXBD` | `blend-utils` (`FixedV2`) | XLM, USDC, EURC. Status 3 |
 
 **Oracles**
@@ -369,6 +369,19 @@ Assumed: USDC = $1, P = Reflector (not NAV or RedStone), guard = self-referentia
 
 The what-if rows are hypothetical (the pool does not have `c_factor` 0.90) and are not a live vulnerability. They are the question MAPTLE answers for an operator considering re-enabling the asset. The USTRY/USDC market is far deeper than in February, so manipulation now costs ~$1,000 rather than ~$5. That still isn't enough without an anchored guard.
 
+#### First full scan: 22 false positives, caught before publishing (Dec 17)
+
+The first `scanAll` run scored 22 actual, live configurations CRITICAL or HIGH. Per §14 nothing was written, committed or pushed. All 22 were reader errors, not exposure:
+
+1. **Oracle source.** The v2.1 pool and FixedV2 price XLM and EURC from Reflector's external feed, not SDEX. The scan had modelled SDEX manipulation of an oracle that never reads SDEX. Now: `priceSource` per reserve; non-SDEX rows report only the liquidation limit, status `not-applicable`.
+2. **Unpriced collateral.** PYUSD and USDGLO are YieldBloxV2 reserves but are absent from its oracle wrapper. The reader read "absent" as "no guard"; it means the pool cannot value them. Now: skipped with that reason.
+3. **Pool status.** Status 3 is On-Ice, and Blend disables borrowing above status 1 (Q13). Now: nothing is extractable from a non-lending pool; what-ifs state that they assume borrowing is re-enabled.
+4. **Disclosure gate.** `liveFindings` (actual-config CRITICAL/HIGH, inconclusive included) now blocks the snapshot and prints a disclosure warning; `npm start` exits with code 3. A regression test pins today's 22 as fixed.
+
+Also fixed: order books truncated at Horizon's 200 levels (XLM/USDC asks stopped at +37%) are now read in full by paging `/offers` (3,183 XLM ask levels). Books that still can't be read in full mark CRITICAL/HIGH as `inconclusive`.
+
+After the fixes, a live scan (ledger 66,035,356) gives **no live CRITICAL or HIGH**. The remaining CRITICALs are labelled what-ifs on YieldBloxV2 (e.g. USTRY or CETES re-enabled at `c_factor` 0.9 under a previous-window guard: safe listing $0).
+
 #### Model bugs found on real data (fixed Dec 17, with tests F, F2, G, G2, L4)
 
 1. **Dust ask downgraded CRITICAL to HIGH.** The live book has an ask at the maximum price (2,147,483,647 USDC for 0.0000004 USTRY). The old rule required the best `k` to be above every ask, so this one dust order turned CRITICAL into HIGH. Fixed: any profitable point under a non-anchored guard is CRITICAL.
@@ -387,7 +400,6 @@ Also seen in the live book: a resting ask at exactly **$106.7372828**, the Febru
 
 - Whether Reflector repeats the last price in a window with no trades.
 - What `max_dev` compares against in the **current** wrapper versions (wasm `8cf43882…` on YieldBloxV2, `41df0489…` on the v2.1 pool). Its value is read from chain; its comparison target is not.
-- What pool `status` values mean (YieldBloxV2 and FixedV2 report 3).
 - Pools outside the reward zones and the `blend-utils` list.
 - Whether DEX offers cross liquidity pools (CAP-38), which decides whether AMM reserves count as defence.
 - How Blend liquidation auctions work, which affects the liquidation floor.
@@ -506,6 +518,8 @@ Run Dec 17 against mainnet (ledgers ~66,034,760 to ~66,034,930).
 | Q10 | Fair-price source per asset | 🟡 Reflector `lastprice` works as a stand-in (USTRY $1.0817). RedStone or NAV not yet read | `P` |
 | Q11 | Templar Precept factory address and interface | ⬜ Open | Second protocol |
 | Q12 | Do any Blend pools list RWAs as live collateral? *(new)* | ❌ None found. YieldBloxV2 has USTRY and CETES at `c_factor` 0 | Output is a what-if listing calculator (§3) |
+| Q13 | What do pool status codes mean? *(new)* | ✅ Blend source `pool/src/pool/status.rs`: 0 Admin Active, 1 Active, 2 Admin On-Ice, 3 On-Ice, 4 Admin Frozen, 5 Frozen, 6 Setup. `pool.rs` `require_action_allowed`: **any status above 1 disables borrowing** | YieldBloxV2 and FixedV2 (status 3) lend nothing today |
+| Q14 | Which pools' oracles price from SDEX? *(new)* | ✅ Only YieldBloxV2's wrapper (`Stellar` assets over Reflector `CALI2B…`). The v2.1 pool and FixedV2 use Reflector's **external** feed (`Other` symbols over `CAFJZQ…`), which SDEX trades don't move | Manipulation model applies to YieldBloxV2 only; others get the liquidation limit only |
 
 ---
 
@@ -531,9 +545,18 @@ maptle/
 
 ```bash
 # Node ≥ 22.6 (type stripping). Works in Git Bash or WSL.
-cd packages/model && node --experimental-strip-types --test cost-model.test.ts
+npm install
+npm start                    # live mainnet scan (~40 s) → report → snapshots/latest.json
+SNAPSHOT_ONLY=1 npm start    # report from the bundled snapshot, no network
+npm test                     # 111 tests, offline (recorded mainnet fixture)
+cd packages/reader && npm run record   # re-record the fixture from mainnet
+```
 
-# Day-1 probe scripts (read mainnet; RPC_URL defaults to https://mainnet.sorobanrpc.com)
+Exit codes for `npm start`: 0 ok · 1 no network and no snapshot · 3 a live configuration scored CRITICAL/HIGH (snapshot not written; see §14). If the live scan fails it falls back to the bundled snapshot and says so.
+
+```bash
+# Day-1 probe scripts (superseded by packages/reader, kept for the record)
+
 cd scripts && npm install
 node explore2.mjs                                       # pools from reward zones + blend-utils list, with reserves
 node explore3.mjs                                       # YieldBloxV2 oracle wrapper, RWA order books, trade range
@@ -541,13 +564,13 @@ node explore4.mjs                                       # finds the Feb 22 attac
 node --experimental-strip-types e2e-one-reserve.ts      # one real reserve scored end to end
 ```
 
-### Environment variables (planned)
+### Environment variables
 
 | Variable | Purpose | Secret? |
 |---|---|---|
-| `RPC_URL` | Mainnet Stellar RPC (third-party) | No — ship a working public default |
-| `HORIZON_URL` | Defaults to public SDF Horizon | No |
-| `SNAPSHOT_ONLY` | Run from the bundled snapshot without network | No |
+| `RPC_URL` | Mainnet Stellar RPC. Default `https://mainnet.sorobanrpc.com` (implemented) | No |
+| `HORIZON_URL` | Default `https://horizon.stellar.org` (implemented) | No |
+| `SNAPSHOT_ONLY` | `1` = report from the bundled snapshot without network (implemented) | No |
 | `ATTEST_SECRET` | Testnet key for publishing attestations | **Yes — never committed** |
 
 ---

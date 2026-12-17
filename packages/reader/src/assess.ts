@@ -7,6 +7,7 @@ import type { Pool, PoolReserve } from './pool.ts';
 import type { Book } from './orderbook.ts';
 import type { OraclePrice, OracleWrapperRead } from './oracle.ts';
 import type { ClassicAsset } from './asset.ts';
+import { SDEX_PRICED_ORACLES, POOL_STATUS, borrowingAllowed } from './known.ts';
 
 export interface AssessInput {
   pool: Pool;
@@ -20,6 +21,7 @@ export interface AssessInput {
   emptyWindowsRepeat?: boolean;          // unverified (Q6), default true
   periodsAveraged?: number;              // default 1
   quoteUsd?: number;                     // USD price of the book's quote asset, default 1 (USDC assumed $1)
+  debtUsd?: number;                      // USD price of the borrowed asset, default 1
   whatIfCFactor?: number;                // hypothetical collateral factor; output is labelled WHAT-IF
 }
 
@@ -32,7 +34,28 @@ export interface Provenance {
   orderBook: string;
 }
 
-export interface Assessment { risk: ReserveRisk; provenance: Provenance; assumptions: string[]; whatIf: boolean }
+/**
+ * Where the pool's oracle gets this asset's price:
+ *   sdex     — Reflector's Stellar feed (VWAP of SDEX trades): the manipulation model applies
+ *   external — an off-chain symbol (["Other", ...]): SDEX order books do not move it
+ *   unknown  — a Stellar asset under an oracle not known to price from SDEX
+ *   unpriced — the asset is not configured in the pool's oracle wrapper at all
+ */
+export type PriceSource = 'sdex' | 'external' | 'unknown' | 'unpriced';
+
+export interface Assessment {
+  risk: ReserveRisk; provenance: Provenance; assumptions: string[]; whatIf: boolean;
+  priceSource: PriceSource; borrowingEnabled: boolean;
+}
+
+function priceSourceOf(wrapper: OracleWrapperRead, sac: string): PriceSource {
+  const entry = wrapper.assets.get(sac);
+  if (!entry) return 'unpriced';
+  const kind = Array.isArray(entry.source) ? entry.source[0] : undefined;
+  if (kind === 'Other') return 'external';
+  const oracle = wrapper.oracles.find((_, i) => i === entry.oracleIndex)?.address;
+  return kind === 'Stellar' && oracle && SDEX_PRICED_ORACLES.has(oracle) ? 'sdex' : 'unknown';
+}
 
 function reserveOf(pool: Pool, sac: string): PoolReserve {
   const r = pool.reserves.find(x => x.asset === sac);
@@ -47,22 +70,40 @@ export function assessReserve(input: AssessInput): Assessment {
   const emptyWindowsRepeat = input.emptyWindowsRepeat ?? true;
   const periodsAveraged = input.periodsAveraged ?? 1;
   const quoteUsd = input.quoteUsd ?? 1;
+  const debtUsd = input.debtUsd ?? 1;
   const whatIf = input.whatIfCFactor !== undefined;
+
+  const priceSource = priceSourceOf(input.wrapper, input.collateral);
+  const status = input.pool.config.status;
+  // A what-if asks "what if this pool listed the asset", which presumes it can lend.
+  const borrowingEnabled = whatIf || borrowingAllowed(status);
 
   const maxDev = input.wrapper.assets.get(input.collateral)?.maxDev ?? 0;
   const guard: Guard = maxDev <= 0 ? { kind: 'none' }
     : guardTarget === 'anchored' ? { kind: 'anchored', maxDev } : { kind: 'self', maxDev, windows: 1 };
 
+  const statusName = POOL_STATUS[status] ?? 'unknown';
   const assumptions = [
-    `quote asset = $${quoteUsd} (book and debt liquidity converted at this price)`,
+    `quote asset = $${quoteUsd} (order book converted at this price)`,
+    `debt asset = $${debtUsd} (pool liquidity converted at this price)`,
     `fair price = oracle ${input.fairPrice.oracle} lastprice, not issuer NAV or an independent feed (Q10)`,
+    priceSource === 'unpriced' ? `collateral is not priced by the pool's oracle ${input.wrapper.id}: the pool cannot value it`
+      : priceSource === 'external' ? `collateral is not priced from SDEX (oracle uses an off-chain symbol): the SDEX manipulation model does not apply`
+      : priceSource === 'unknown' ? `price source of the pool's oracle for this asset is unknown: the SDEX manipulation model may not apply`
+      : `collateral priced by Reflector from SDEX trades`,
     maxDev > 0
       ? `wrapper max_dev ${maxDev * 100}% treated as ${guardTarget === 'anchored' ? 'anchored to an independent price' : 'compared to the previous window'} — unverified (Q7)`
-      : `no max_dev for this asset in the wrapper: treated as no guard`,
+      : `wrapper max_dev 0 read as no deviation check — unverified (Q7)`,
     `N = ${periodsAveraged} oracle period(s) averaged`,
     `empty windows ${emptyWindowsRepeat ? 'repeat' : 'do not repeat'} the last price — unverified (Q6)`,
   ];
-  if (whatIf) assumptions.unshift(`WHAT-IF: collateral factor ${input.whatIfCFactor} instead of the pool's ${col.cFactor}`);
+  if (!borrowingAllowed(status) && !whatIf) {
+    assumptions.unshift(`pool status ${status} (${statusName}): borrowing disabled, so nothing is extractable today`);
+  }
+  if (whatIf) {
+    assumptions.unshift(`WHAT-IF: collateral factor ${input.whatIfCFactor} instead of the pool's ${col.cFactor}` +
+      (borrowingAllowed(status) ? '' : `; assumes borrowing re-enabled (pool is status ${status}, ${statusName})`));
+  }
 
   const risk: ReserveRisk = {
     fairPrice: input.fairPrice.price,
@@ -70,7 +111,7 @@ export function assessReserve(input: AssessInput): Assessment {
     bids: input.book.bids,
     collateralFactor: whatIf ? input.whatIfCFactor! : col.cFactor,
     liabilityFactor: debt.lFactor,
-    availableLiquidity: debt.available * quoteUsd,
+    availableLiquidity: borrowingEnabled ? debt.available * debtUsd : 0,
     supplyCapRemaining: Math.max(0, col.supplyCap - col.supplied),
     periodsAveraged,
     guard,
@@ -86,5 +127,5 @@ export function assessReserve(input: AssessInput): Assessment {
     orderBook: input.bookUrl,
   };
 
-  return { risk, provenance, assumptions, whatIf };
+  return { risk, provenance, assumptions, whatIf, priceSource, borrowingEnabled };
 }

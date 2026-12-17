@@ -13,7 +13,7 @@ const res = (asset: string, code: string, over: Partial<PoolReserve>): PoolReser
 
 const pool: Pool = {
   id: 'CCCCIQSDILITHMM7PBSLVDT5MISSY7R26MNZXCX4H7J5JQ5FPIYOGYFS', ledger: 66035090,
-  config: { oracle: 'CD74A3C54EKUVEGUC6WNTUPOTHB624WFKXN3IYTFJGX3EHXDXHCYMXXR', status: 3, backstopRate: 0.2, maxPositions: 6, minCollateral: 0n },
+  config: { oracle: 'CD74A3C54EKUVEGUC6WNTUPOTHB624WFKXN3IYTFJGX3EHXDXHCYMXXR', status: 0, backstopRate: 0.2, maxPositions: 6, minCollateral: 0n },
   reserves: [res(COL, 'USTRY', {}), res(DEBT, 'USDC', { available: 14806.3 })],
 };
 
@@ -23,8 +23,9 @@ const base: AssessInput = {
   bookUrl: 'https://horizon.stellar.org/order_book?x',
   fairPrice: { price: 1.0817, timestamp: 1797465600, decimals: 14, ledger: 66035092, oracle: 'CALI2BYU2JE6WVRUFYTS6MSBNEHGJ35P4AVCZYF3B6QOE3QKOB2PLE6M' },
   wrapper: { id: 'CD74A3C54EKUVEGUC6WNTUPOTHB624WFKXN3IYTFJGX3EHXDXHCYMXXR', ledger: 66035091, wasmHash: '8cf4',
-    base: null, decimals: 7, maxAgeSeconds: 900, oracles: [],
-    assets: new Map([[COL, { maxDev: 0.10, oracleIndex: 0, source: null }]]) },
+    base: null, decimals: 7, maxAgeSeconds: 900,
+    oracles: [{ address: 'CALI2BYU2JE6WVRUFYTS6MSBNEHGJ35P4AVCZYF3B6QOE3QKOB2PLE6M', decimals: 14, resolution: 300 }],
+    assets: new Map([[COL, { maxDev: 0.10, oracleIndex: 0, source: ['Stellar', COL] }]]) },
 };
 
 test('model input takes factors from the pool, liquidity from the debt reserve', () => {
@@ -45,9 +46,65 @@ test('the wrapper max_dev becomes a guard; its comparison target is an assumptio
   assert.deepEqual(anchored.risk.guard, { kind: 'anchored', maxDev: 0.10 });
 });
 
-test('max_dev 0 or an asset missing from the wrapper means no guard', () => {
-  const none = { ...base, wrapper: { ...base.wrapper, assets: new Map() } };
-  assert.deepEqual(assessReserve(none).risk.guard, { kind: 'none' });
+test('max_dev 0 is read as no deviation check, and says so', () => {
+  const zero = { ...base, wrapper: { ...base.wrapper, assets: new Map([[COL, { maxDev: 0, oracleIndex: 0, source: ['Stellar', COL] }]]) } };
+  const a = assessReserve(zero);
+  assert.deepEqual(a.risk.guard, { kind: 'none' });
+  assert.match(a.assumptions.join('\n'), /max_dev 0 read as no deviation check/);
+});
+
+// ---------------------------------------------------------------- fix 1: where the oracle's price comes from
+
+const withSource = (source: unknown, oracle = 'CALI2BYU2JE6WVRUFYTS6MSBNEHGJ35P4AVCZYF3B6QOE3QKOB2PLE6M') => ({
+  ...base, wrapper: { ...base.wrapper, oracles: [{ address: oracle, decimals: 14, resolution: 300 }],
+    assets: new Map([[COL, { maxDev: 0.2, oracleIndex: 0, source }]]) },
+});
+
+test('a Stellar asset under the Reflector Stellar feed is priced from SDEX trades', () => {
+  assert.equal(assessReserve(base).priceSource, 'sdex');
+});
+
+test('an "Other" symbol (Reflector external feed) is not priced from SDEX', () => {
+  const a = assessReserve(withSource(['Other', 'EURC'], 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN'));
+  assert.equal(a.priceSource, 'external');
+  assert.match(a.assumptions.join('\n'), /not priced from SDEX/);
+});
+
+test('a Stellar asset under an oracle not known to price from SDEX is unknown, not assumed', () => {
+  const a = assessReserve(withSource(['Stellar', COL], 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN'));
+  assert.equal(a.priceSource, 'unknown');
+});
+
+// ---------------------------------------------------------------- fix 2: asset the pool's oracle can't price
+
+test('collateral missing from the pool oracle wrapper is unpriced, not unguarded', () => {
+  const a = assessReserve({ ...base, wrapper: { ...base.wrapper, assets: new Map() } });
+  assert.equal(a.priceSource, 'unpriced');
+  assert.match(a.assumptions.join('\n'), /not priced by the pool's oracle/);
+});
+
+// ---------------------------------------------------------------- fix 3: pool status
+
+const onIce: AssessInput = { ...base, pool: { ...pool, config: { ...pool.config, status: 3 } } };
+
+test('a pool with status above 1 cannot lend: nothing is extractable today', () => {
+  const a = assessReserve(onIce);
+  assert.equal(a.borrowingEnabled, false);
+  assert.equal(a.risk.availableLiquidity, 0);
+  assert.match(a.assumptions.join('\n'), /status 3 \(On-Ice\): borrowing disabled/);
+});
+
+test('active statuses 0 and 1 lend normally', () => {
+  assert.equal(assessReserve(base).borrowingEnabled, true);
+  const one = { ...base, pool: { ...pool, config: { ...pool.config, status: 1 } } };
+  assert.equal(assessReserve(one).risk.availableLiquidity, 14806.3);
+});
+
+test('a what-if on a frozen pool assumes borrowing is re-enabled, and says so', () => {
+  const a = assessReserve({ ...onIce, whatIfCFactor: 0.9 });
+  assert.equal(a.borrowingEnabled, true);
+  assert.equal(a.risk.availableLiquidity, 14806.3);
+  assert.match(a.assumptions.join('\n'), /WHAT-IF.*borrowing re-enabled/);
 });
 
 test('a what-if collateral factor is applied and labelled, never silent', () => {
@@ -74,6 +131,12 @@ test('stated defaults are listed as assumptions: USD quote, fair price source, N
   assert.match(s, /fair price/i);
   assert.match(s, /N = 1/);
   assert.match(s, /empty windows/i);
+});
+
+test('debt liquidity converts at the debt asset price, not the book quote price', () => {
+  const a = assessReserve({ ...base, debtUsd: 0.25 });   // e.g. XLM borrowed at $0.25
+  assert.ok(Math.abs(a.risk.availableLiquidity - 14806.3 * 0.25) < 1e-9);
+  assert.match(a.assumptions.join('\n'), /debt asset = \$0\.25/);
 });
 
 test('unknown reserve addresses are an error, not a silent zero', () => {

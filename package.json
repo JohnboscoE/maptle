@@ -2,9 +2,14 @@
   "name": "maptle",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/reader"],
-  "engines": { "node": ">=22.6" },
+  "workspaces": [
+    "packages/reader"
+  ],
+  "engines": {
+    "node": ">=22.6"
+  },
   "scripts": {
-    "test": "node --experimental-strip-types --no-warnings --test \"packages/**/*.test.ts\""
+    "test": "node --experimental-strip-types --no-warnings --test \"packages/**/*.test.ts\"",
+    "start": "node --experimental-strip-types --no-warnings packages/reader/src/cli.ts"
   }
 }

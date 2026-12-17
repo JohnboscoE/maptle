@@ -21,7 +21,8 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 | `scripts/explore2-4.mjs` | Day-1 probe, run Dec 17. Answers in `MAPTLE.md` §8 and §12 |
 | `scripts/e2e-one-reserve.ts` | One real mainnet reserve scored end to end (live calls, not a test) |
 | `scripts/probe-stellar.mjs` | **Superseded.** Broken on `@stellar/stellar-sdk` 17; do not use or extend |
-| `packages/reader` | Core done Dec 17: `source.ts` (only I/O; live + record/replay), `pool.ts` (discovery, pool reads), `oracle.ts` (wrapper, Reflector), `orderbook.ts`, `decode.ts`, `assess.ts` (model input + provenance + assumptions), `scan.ts` (`assessOne`). 50 tests, all offline |
+| `packages/reader` | Done Dec 17: `source.ts` (only I/O; live + record/replay), `pool.ts` (discovery, pool reads), `oracle.ts` (wrapper, Reflector), `orderbook.ts` + `book.ts` (full depth via `/offers`), `decode.ts`, `assess.ts` (model input, price source, pool status, provenance, assumptions), `scanall.ts` (every pool + disclosure gate), `report.ts`, `cli.ts` (`npm start`). 89 tests, all offline |
+| `snapshots/latest.json` | Last clean live scan (offline fallback for judges). Written only when the disclosure gate is clear |
 | `packages/reader/fixtures/mainnet-2026-12-17.json` | Recorded mainnet snapshot (raw XDR + Horizon JSON). Re-record: `cd packages/reader && npm run record` |
 | `apps/web`, `packages/registry` | Not started |
 
@@ -29,7 +30,7 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 
 - John develops on **Windows with WSL or Git Bash**. Prefer WSL for anything Node/Rust.
 - Node **≥ 22.6** (TypeScript type stripping). Check with `node --version`.
-- Install and run all tests from the repo root: `npm install && npm test` (npm workspaces; no network needed).
+- From the repo root: `npm install`, then `npm start` (live scan, ~40 s; `SNAPSHOT_ONLY=1` for offline) and `npm test` (111 tests, no network).
 - Reader tests replay `packages/reader/fixtures/`. Never call the network from a test: add data by re-recording (`npm run record` in `packages/reader`).
 - TypeScript runs by type stripping: use `import type` for types, `.ts` extensions in imports, no enums or parameter properties.
 - Mainnet RPC: SDF runs no public mainnet RPC. Keyless endpoints that worked Dec 17: `https://mainnet.sorobanrpc.com` (default) and `https://soroban-rpc.mainnet.stellar.gateway.fm`. Override with `RPC_URL`. Horizon defaults to `https://horizon.stellar.org`.
@@ -45,14 +46,19 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 - **Network is flaky:** RPC and Horizon both fail intermittently with "fetch failed". Every network call goes through retry with backoff.
 - **Order books:** drop zero-price levels before converting bid quote amounts to units. Expect dust asks at the maximum price.
 - **No pool lists an RWA as live collateral** (YieldBloxV2 has USTRY and CETES at `c_factor` 0). The main output is a what-if listing size; label what-if inputs as such.
+- **Check where the oracle gets its price before modelling SDEX manipulation.** Only `Stellar` assets over Reflector `CALI2B…` are SDEX-priced. `Other` symbols (Reflector external `CAFJZQ…`) are not; those rows get the liquidation limit only.
+- **An asset missing from the pool's oracle wrapper is unpriced**, not unguarded. Skip it.
+- **Pool status above 1 disables borrowing** (Blend `pool.rs` `require_action_allowed`; 3 = On-Ice). Nothing is extractable from such a pool today.
+- **Disclosure gate:** `liveFindings()` must be empty before any snapshot or result is committed or pushed. The first full scan produced 22 false positives that the three rules above fixed; check any new CRITICAL/HIGH by hand first.
 
 ## Task order (follow MAPTLE.md §11 and §12)
 
 1. ~~Run the probe~~ — **done Dec 17.** One real reserve already scored by `scripts/e2e-one-reserve.ts`.
 2. ~~Build `packages/reader`~~ — **core done Dec 17** (`assessOne` scores one target end to end; live run matches the replay).
-3. **Next:** `scanAll` over every discovered V2/v2.1 pool and reserve pair → JSON snapshot (`snapshots/`), plus what-if listing sizes for RWA reserves; a CLI and root `npm start`.
-4. On-chain artifact (attestations first, by Dec 22), then UI, then docs.
-5. Still-open questions that change numbers: Q6 (Reflector empty windows), Q7 (what wrapper `max_dev` compares against), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
+3. ~~`scanAll` + `npm start`~~ — **done Dec 17.**
+4. **Next:** close Q7 (what wrapper `max_dev` compares against; read the wrapper source), then testnet attestations of the snapshot hash (by Dec 22).
+5. UI, then README and docs, then the fresh-clone test.
+6. Still-open questions that change numbers: Q6 (Reflector empty windows), Q7 (what wrapper `max_dev` compares against), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
 
 ## Hard rules
 

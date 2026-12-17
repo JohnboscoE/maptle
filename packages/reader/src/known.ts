@@ -22,7 +22,22 @@ export const BLEND: DiscoverySources = {
 };
 
 // Chain: listed as the underlying oracle in YieldBloxV2's wrapper; decimals 14, resolution 300, base USDC.
+// Prices Stellar assets from SDEX trades (Reflector docs: VWAP over 300 s windows).
 export const REFLECTOR_STELLAR = 'CALI2BYU2JE6WVRUFYTS6MSBNEHGJ35P4AVCZYF3B6QOE3QKOB2PLE6M';
+
+// Chain: listed as the underlying oracle of the v2.1 pool's wrapper, assets keyed ["Other", symbol].
+// Reflector's external feed: prices come from off-chain markets, not SDEX order books.
+export const REFLECTOR_EXTERNAL = 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN';
+
+/** Oracles known to price Stellar assets from SDEX trades — the only case the manipulation model covers. */
+export const SDEX_PRICED_ORACLES = new Set([REFLECTOR_STELLAR]);
+
+// Blend V2 pool status codes (blend-contracts-v2 pool/src/pool/status.rs). Borrowing is
+// disabled for any status above 1 (pool/src/pool/pool.rs, require_action_allowed).
+export const POOL_STATUS: Record<number, string> = {
+  0: 'Admin Active', 1: 'Active', 2: 'Admin On-Ice', 3: 'On-Ice', 4: 'Admin Frozen', 5: 'Frozen', 6: 'Setup',
+};
+export const borrowingAllowed = (status: number) => status <= 1;
 
 // Chain: SAC name() of a reserve in YieldBloxV2.
 export const USDC: ClassicAsset = { code: 'USDC', issuer: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN' };
