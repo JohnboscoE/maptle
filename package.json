@@ -13,6 +13,11 @@
     "start": "node --experimental-strip-types --no-warnings packages/reader/src/cli.ts",
     "attest:keygen": "node --experimental-strip-types --no-warnings packages/reader/src/attest-cli.ts keygen",
     "attest": "node --experimental-strip-types --no-warnings packages/reader/src/attest-cli.ts publish",
-    "verify": "node --experimental-strip-types --no-warnings packages/reader/src/attest-cli.ts verify"
+    "verify": "node --experimental-strip-types --no-warnings packages/reader/src/attest-cli.ts verify",
+    "registry:test": "cd packages/registry && cargo test --lib",
+    "registry:build": "cd packages/registry && stellar contract build",
+    "registry:deploy": "node --experimental-strip-types --no-warnings packages/reader/src/registry-cli.ts deploy",
+    "registry:publish": "node --experimental-strip-types --no-warnings packages/reader/src/registry-cli.ts publish",
+    "registry:verify": "node --experimental-strip-types --no-warnings packages/reader/src/registry-cli.ts verify"
   }
 }
