@@ -1,0 +1,77 @@
+# AGENTS.md — MAPTLE
+
+Instructions for coding agents working on this repo. Read this first, then `MAPTLE.md` (the source of truth for design, decisions, roadmap and references).
+
+## What this project is
+
+MAPTLE reads Stellar mainnet lending pools (Blend v2.1, later Templar Precept) and live SDEX order books, and computes for each collateral reserve:
+- the cost to manipulate its oracle price vs what the pool would lose,
+- how its oracle guard is anchored (none / previous window / independent price),
+- a **safe listing size** and whether the binding limit is manipulation (asks) or liquidation (bids).
+
+Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission Dec 28**. Solo builder: John.
+
+## Current state
+
+| Path | State |
+|---|---|
+| `packages/model/cost-model.ts` | Done. Pure functions, no I/O, no deps. Two bugs found on live data fixed Dec 17 (`MAPTLE.md` §8) |
+| `packages/model/cost-model.test.ts` | 22 tests passing. All fixtures are **illustrative** (F/F2 mimic shapes seen in the live book) |
+| `scripts/lib.mjs` | Read helpers: contract instance storage, read-only simulation with retry |
+| `scripts/explore2-4.mjs` | Day-1 probe, run Dec 17. Answers in `MAPTLE.md` §8 and §12 |
+| `scripts/e2e-one-reserve.ts` | One real mainnet reserve scored end to end (live calls, not a test) |
+| `scripts/probe-stellar.mjs` | **Superseded.** Broken on `@stellar/stellar-sdk` 17; do not use or extend |
+| `packages/reader`, `apps/web`, `packages/registry` | Not started |
+
+## Environment
+
+- John develops on **Windows with WSL or Git Bash**. Prefer WSL for anything Node/Rust.
+- Node **≥ 22.6** (TypeScript type stripping). Check with `node --version`.
+- Run tests: `cd packages/model && node --experimental-strip-types --test cost-model.test.ts`
+- Mainnet RPC: SDF runs no public mainnet RPC. Keyless endpoints that worked Dec 17: `https://mainnet.sorobanrpc.com` (default) and `https://soroban-rpc.mainnet.stellar.gateway.fm`. Override with `RPC_URL`. Horizon defaults to `https://horizon.stellar.org`.
+- Run the probe scripts: `cd scripts && npm install && node explore2.mjs` (see `MAPTLE.md` §13 for the rest).
+
+## What the probe established (details in `MAPTLE.md` §6, §8, §12)
+
+- **SDK 17 XDR shape:** ledger entries are plain fields (`entry.val.contractData.val.instance`), and enums are properties, not functions. Old `.contractData()`-style code fails. `new Contract(id).getFootprint()` gives the instance key.
+- **Reads need no funded account.** Simulate with `new Account(Keypair.random().publicKey(), '0')`.
+- **Pool reads:** `get_config`, `get_reserve_list`, `get_reserve(asset)`, `get_admin`. Factors (`c_factor`, `l_factor`, `max_util`) are 7-decimal; `b_rate` / `d_rate` are 12-decimal; supplies are in token base units.
+- **Discovery:** the factory keeps no pool list. Use backstop persistent key `RZ` (reward zone) plus `blend-utils/mainnet.contracts.json`, and verify each with `factory.is_pool`. Cover Blend **V2 and v2.1**; V1 pools use another interface.
+- **Assets:** identify by issuer or SAC address, never by code (many copycat issuers). SAC `name()` returns `CODE:ISSUER`.
+- **Network is flaky:** RPC and Horizon both fail intermittently with "fetch failed". Every network call goes through retry with backoff.
+- **Order books:** drop zero-price levels before converting bid quote amounts to units. Expect dust asks at the maximum price.
+- **No pool lists an RWA as live collateral** (YieldBloxV2 has USTRY and CETES at `c_factor` 0). The main output is a what-if listing size; label what-if inputs as such.
+
+## Task order (follow MAPTLE.md §11 and §12)
+
+1. ~~Run the probe~~ — **done Dec 17.** One real reserve already scored by `scripts/e2e-one-reserve.ts`.
+2. **Build `packages/reader`** from `scripts/lib.mjs` and the explore scripts: discovery, pool/reserve reads, oracle wrapper reads, order books, Reflector prices. Record live responses as JSON fixtures and test against them. Every output carries contract ID, Horizon URL and ledger.
+3. Scan all discovered V2/v2.1 pools → JSON snapshot (`snapshots/`), plus what-if listing sizes for RWA reserves.
+4. On-chain artifact (attestations first, by Dec 22), then UI, then docs.
+5. Still-open questions that change numbers: Q6 (Reflector empty windows), Q7 (what wrapper `max_dev` compares against), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
+
+## Hard rules
+
+1. **Never invent on-chain identifiers.** No made-up contract IDs, issuer addresses, asset codes, function names or decimals. Every identifier comes from the chain or official docs, and its source is written down next to it.
+2. **Every output number must be traceable**: contract ID read, Horizon URL fetched, ledger sequence. If an input is assumed, the output says so.
+3. **Keep `cost-model.ts` pure.** All network I/O lives in `packages/reader`. The model takes plain numbers.
+4. **Tests pass before every commit.** New reader code gets tests against recorded JSON fixtures, not live calls.
+5. **Label illustrative data.** Anything invented or reconstructed is marked "illustrative" in code, README and UI.
+6. **No secrets in the repo.** `.env` is git-ignored. Only `ATTEST_SECRET` (testnet key) is secret.
+7. **Responsible disclosure.** If a *live* pool with real funds scores CRITICAL or HIGH: stop, do not publish the pool or its numbers anywhere (README, UI, commits, logs pushed to GitHub), and tell John. See `MAPTLE.md` §14.
+8. **Scope.** Do not add monitoring/alerting, x402 payments or a watchtower. These were deliberately ruled out (`MAPTLE.md` §16).
+9. **Don't overclaim.** Do not write "every live pool" unless pool enumeration is verified. Do not claim MAPTLE fixes the February incident.
+10. **Commit small and often.** Only work done during the hackathon is scored, and judges see the history.
+
+## Cut order if behind schedule
+
+1. February replay demo → 2. registry contract (keep attestations) → 3. Templar Precept → 4. issuer-view polish.
+Never cut: one real reserve scored end to end, the on-chain artifact, the fresh-clone test.
+
+## Definition of done
+
+- Fresh clone runs with one command (`npm start`) in under five minutes, on WSL.
+- At least one real mainnet reserve scored, inputs traceable.
+- All tests pass.
+- Contract ID and/or transaction hashes in the README.
+- Illustrative or mocked parts labelled.
