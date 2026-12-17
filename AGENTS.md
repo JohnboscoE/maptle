@@ -21,13 +21,17 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 | `scripts/explore2-4.mjs` | Day-1 probe, run Dec 17. Answers in `MAPTLE.md` §8 and §12 |
 | `scripts/e2e-one-reserve.ts` | One real mainnet reserve scored end to end (live calls, not a test) |
 | `scripts/probe-stellar.mjs` | **Superseded.** Broken on `@stellar/stellar-sdk` 17; do not use or extend |
-| `packages/reader`, `apps/web`, `packages/registry` | Not started |
+| `packages/reader` | Core done Dec 17: `source.ts` (only I/O; live + record/replay), `pool.ts` (discovery, pool reads), `oracle.ts` (wrapper, Reflector), `orderbook.ts`, `decode.ts`, `assess.ts` (model input + provenance + assumptions), `scan.ts` (`assessOne`). 50 tests, all offline |
+| `packages/reader/fixtures/mainnet-2026-12-17.json` | Recorded mainnet snapshot (raw XDR + Horizon JSON). Re-record: `cd packages/reader && npm run record` |
+| `apps/web`, `packages/registry` | Not started |
 
 ## Environment
 
 - John develops on **Windows with WSL or Git Bash**. Prefer WSL for anything Node/Rust.
 - Node **≥ 22.6** (TypeScript type stripping). Check with `node --version`.
-- Run tests: `cd packages/model && node --experimental-strip-types --test cost-model.test.ts`
+- Install and run all tests from the repo root: `npm install && npm test` (npm workspaces; no network needed).
+- Reader tests replay `packages/reader/fixtures/`. Never call the network from a test: add data by re-recording (`npm run record` in `packages/reader`).
+- TypeScript runs by type stripping: use `import type` for types, `.ts` extensions in imports, no enums or parameter properties.
 - Mainnet RPC: SDF runs no public mainnet RPC. Keyless endpoints that worked Dec 17: `https://mainnet.sorobanrpc.com` (default) and `https://soroban-rpc.mainnet.stellar.gateway.fm`. Override with `RPC_URL`. Horizon defaults to `https://horizon.stellar.org`.
 - Run the probe scripts: `cd scripts && npm install && node explore2.mjs` (see `MAPTLE.md` §13 for the rest).
 
@@ -45,8 +49,8 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 ## Task order (follow MAPTLE.md §11 and §12)
 
 1. ~~Run the probe~~ — **done Dec 17.** One real reserve already scored by `scripts/e2e-one-reserve.ts`.
-2. **Build `packages/reader`** from `scripts/lib.mjs` and the explore scripts: discovery, pool/reserve reads, oracle wrapper reads, order books, Reflector prices. Record live responses as JSON fixtures and test against them. Every output carries contract ID, Horizon URL and ledger.
-3. Scan all discovered V2/v2.1 pools → JSON snapshot (`snapshots/`), plus what-if listing sizes for RWA reserves.
+2. ~~Build `packages/reader`~~ — **core done Dec 17** (`assessOne` scores one target end to end; live run matches the replay).
+3. **Next:** `scanAll` over every discovered V2/v2.1 pool and reserve pair → JSON snapshot (`snapshots/`), plus what-if listing sizes for RWA reserves; a CLI and root `npm start`.
 4. On-chain artifact (attestations first, by Dec 22), then UI, then docs.
 5. Still-open questions that change numbers: Q6 (Reflector empty windows), Q7 (what wrapper `max_dev` compares against), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
 

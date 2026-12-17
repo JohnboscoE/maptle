@@ -1,0 +1,10 @@
+{
+  "name": "maptle",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/reader"],
+  "engines": { "node": ">=22.6" },
+  "scripts": {
+    "test": "node --experimental-strip-types --no-warnings --test \"packages/**/*.test.ts\""
+  }
+}

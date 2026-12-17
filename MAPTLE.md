@@ -54,14 +54,15 @@ MAPTLE reads live Stellar order books and lending-pool configurations and comput
 |---|---|
 | Risk model (`cost-model.ts`) | ✅ Written, 22 unit tests passing, zero dependencies. Two bugs found on real data and fixed Dec 17 (§8) |
 | Day-1 probe | ✅ Run Dec 17 against mainnet (§12). The original `probe-stellar.mjs` does not run on `@stellar/stellar-sdk` 17; superseded by `scripts/explore2-4.mjs` |
-| Pool discovery | 🟡 Proven for reward-zone pools (backstop `RZ` key) plus Blend's published pool list. Factory storage can't enumerate pools (Q2) |
-| Pool / reserve reader | 🟡 Proven in scripts: `get_config`, `get_reserve_list`, `get_reserve` via simulation, no funded account needed (Q3). Not yet a package |
-| Order book reader (asks + bids) | 🟡 Proven in scripts (Q4). Not yet a package |
+| Pool discovery | ✅ `packages/reader` (`discoverPools`): backstop reward zones + Blend's published list, each verified with `is_pool`. Finds 3 V2/v2.1 pools. Factory storage can't enumerate pools (Q2) |
+| Pool / reserve / oracle reader | ✅ `packages/reader`: pool config and reserves, oracle wrapper config, Reflector prices. 50 tests against a recorded mainnet snapshot |
+| Order book reader (asks + bids) | ✅ `packages/reader` (`decodeOrderBook`): drops zero-price dust, converts bids to units |
+| End-to-end scoring | ✅ `assessOne` scores one reserve with full provenance and listed assumptions. Not yet looped over every pool |
 | On-chain artifact (attestation or registry contract) | ⬜ Not started — decision gate on Dec 22 |
 | Web UI | ⬜ Not started |
 | Real (non-illustrative) numbers | ✅ One reserve scored end to end from live data (`scripts/e2e-one-reserve.ts`, §8) |
 
-**Honest summary:** the maths is tested and every read it needs works against mainnet. One real reserve has been scored end to end. What's left is turning the scripts into the reader package, covering every pool, and the on-chain artifact.
+**Honest summary:** the maths is tested, the reader package reads everything it needs from mainnet, and one real reserve is scored end to end with every input traced. What's left is scanning every pool into a snapshot, the on-chain artifact, and the UI.
 
 ---
 

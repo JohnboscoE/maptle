@@ -1,0 +1,10 @@
+{
+  "name": "@maptle/reader",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@stellar/stellar-sdk": "^17.5.0" },
+  "scripts": {
+    "test": "node --experimental-strip-types --no-warnings --test \"test/*.test.ts\"",
+    "record": "node --experimental-strip-types --no-warnings src/record.ts"
+  }
+}
