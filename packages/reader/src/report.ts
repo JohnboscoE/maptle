@@ -34,7 +34,7 @@ function line(rows: ResultRow[]): string {
 
 export function formatReport(snap: Snapshot): string {
   const out: string[] = [];
-  out.push(`MAPTLE scan — ledger ${snap.ledger}, ${snap.generatedAt}`);
+  out.push(`MAPTLE scan — ledger ${snap.ledger}, ${snap.ledgerClosedAt ? `closed ${snap.ledgerClosedAt}` : snap.generatedAt}`);
   out.push(`Pools found: ${snap.pools.length} (backstop reward zones + Blend's published list, each verified by its factory)`);
   out.push('');
 

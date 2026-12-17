@@ -46,6 +46,8 @@ export interface ResultRow {
 
 export interface Snapshot {
   generatedAt: string; ledger: number;
+  /** Close time of `ledger`, from Horizon: the network's clock. generatedAt is the local machine's. */
+  ledgerClosedAt?: string;
   pools: (DiscoveredPool & { status: number | null; oracle: string | null; reserves: string[] })[];
   results: ResultRow[];
   skipped: { pool: string; collateral: string; debt?: string; reason: string }[];
@@ -128,6 +130,9 @@ export async function scanAll(chain: Chain, horizon: HorizonApi, opts: ScanOptio
       }
     }
   }
+  // A wrong local clock (seen: 3 h behind) must not date the scan. Missing in old recordings.
+  const closed = await horizon.get(`/ledgers/${snap.ledger}`).catch(() => null);
+  if (closed?.body?.closed_at) snap.ledgerClosedAt = closed.body.closed_at;
   return snap;
 }
 

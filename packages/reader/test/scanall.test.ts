@@ -114,3 +114,12 @@ test('regression: the 22 false positives of 2026-12-17 are gone', () => {
 test('an unpriced collateral is skipped once per pool, not once per pair', () => {
   assert.equal(snap.skipped.filter(s => s.pool === YB && s.collateral === 'PYUSD').length, 1);
 });
+
+test('the scan is dated by the ledger close time from Horizon, not the local clock', async () => {
+  const withLedger: Recording = { ...rec, horizonGets: { ...rec.horizonGets,
+    // illustrative Horizon response, added for this test
+    [`/ledgers/${snap.ledger}`]: { url: 'test', body: { closed_at: '2026-12-17T08:25:00Z' } } } };
+  const s = await scanAll(replayChain(withLedger), replayHorizon(withLedger));
+  assert.equal(s.ledgerClosedAt, '2026-12-17T08:25:00Z');
+  assert.equal(snap.ledgerClosedAt, undefined); // the old recording lacks it, and the scan still completes
+});
