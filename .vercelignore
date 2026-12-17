@@ -1,0 +1,15 @@
+# Upload only what the web build needs. The CLI does not apply .gitignore.
+# Never upload .env: it holds ATTEST_SECRET (the testnet signing key).
+/*
+!/package.json
+!/package-lock.json
+!/vercel.json
+!/apps
+!/packages
+!/snapshots
+/packages/registry
+/packages/reader/fixtures
+/apps/web/dist
+**/node_modules
+**/.env
+**/.env.*
