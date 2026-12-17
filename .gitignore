@@ -3,3 +3,4 @@ node_modules/
 *.log
 snapshots/*.tmp
 packages/registry/target/
+apps/web/dist/

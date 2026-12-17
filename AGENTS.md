@@ -25,7 +25,8 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 | `snapshots/attested/`, `snapshots/attestations.json` | Each attested snapshot, byte for byte, and its testnet transaction. Never edit an attested file: `npm run verify` would fail |
 | `snapshots/latest.json` | Last clean live scan (offline fallback for judges). Written only when the disclosure gate is clear |
 | `packages/reader/fixtures/mainnet-2026-12-17.json` | Recorded mainnet snapshot (raw XDR + Horizon JSON). Re-record: `cd packages/reader && npm run record` |
-| `apps/web`, `packages/registry` | Not started |
+| `packages/registry` | Soroban risk registry (soroban-sdk 30). `npm run registry:test` (= `cargo test --lib`; plain `cargo test` hangs linking the DLL on windows-gnu). Building the wasm needs stellar-cli ≥ 30 (`npm run registry:build`) |
+| `apps/web` | Started Dec 17: React + Vite + Tailwind 4, shadcn structure (`src/components/ui`, `@` = `src`). Shows the latest attested snapshot. `npm run web`. Hero = `cymatic-particle-hero.tsx` (Slider Revolution embed; set `VITE_SR_EMBED_KEY` to your own module, the default is their demo) |
 
 ## Environment
 

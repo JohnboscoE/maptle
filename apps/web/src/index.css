@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* shadcn-style tokens, MAPTLE palette. Colour carries meaning only for tiers. */
+:root {
+  --background: #eef1f4;      /* cool paper */
+  --foreground: #14213d;      /* navy ink */
+  --card: #f7f9fb;
+  --card-foreground: #14213d;
+  --muted: #dde3ea;
+  --muted-foreground: #4a5872;
+  --border: #c9d1da;          /* rules */
+  --primary: #14213d;
+  --primary-foreground: #f7f9fb;
+  --ring: #2f5d9f;
+  --tier-critical: #b3261e;
+  --tier-high: #c2410c;
+  --tier-watch: #a86b12;
+  --tier-ok: #2f6f4f;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --color-tier-critical: var(--tier-critical);
+  --color-tier-high: var(--tier-high);
+  --color-tier-watch: var(--tier-watch);
+  --color-tier-ok: var(--tier-ok);
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html { background: var(--background); color: var(--foreground); }
+  body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+/* Archivo's width axis: headings set expanded. */
+.type-wide { font-stretch: 125%; }
