@@ -11,7 +11,8 @@ export async function readOracleWrapper(chain: Chain, id: string): Promise<Oracl
   const { ledger, entryXdr } = await chain.instance(id);
   const inst = (xdr.LedgerEntryData.fromXDR(entryXdr, 'base64') as any).contractData.val.instance;
   const storage: [unknown, unknown][] = (inst.storage ?? []).map((e: any) => [scValToNative(e.key), scValToNative(e.val)]);
-  const wasm = inst.executable?.wasm;
+  // stellar-sdk v17 decodes XDR to plain objects: ContractExecutableWasm { wasmHash: Hash { value } }.
+  const wasm: Uint8Array | undefined = inst.executable?.wasmHash?.value;
   return { ...decodeOracleWrapper(storage), id, ledger, wasmHash: wasm ? Buffer.from(wasm).toString('hex') : null };
 }
 

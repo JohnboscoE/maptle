@@ -1,5 +1,6 @@
 // Scans every discovered pool: every (collateral, debt) pair, under both readings
-// of the oracle guard (Q7 is open), plus a labelled what-if for disabled collateral.
+// of the oracle guard: the deployed one (compared with the previous window, Q7) and
+// an anchored guard as a hypothetical fix, plus a labelled what-if for disabled collateral.
 
 import { score, safeListing, liquidationLimit, isNotCollateral, type Tier } from '../../model/cost-model.ts';
 import type { Chain, HorizonApi } from './source.ts';

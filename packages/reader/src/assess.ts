@@ -7,7 +7,7 @@ import type { Pool, PoolReserve } from './pool.ts';
 import type { Book } from './orderbook.ts';
 import type { OraclePrice, OracleWrapperRead } from './oracle.ts';
 import type { ClassicAsset } from './asset.ts';
-import { SDEX_PRICED_ORACLES, POOL_STATUS, borrowingAllowed } from './known.ts';
+import { SDEX_PRICED_ORACLES, POOL_STATUS, VERIFIED_WRAPPERS, borrowingAllowed } from './known.ts';
 
 export interface AssessInput {
   pool: Pool;
@@ -80,7 +80,11 @@ export function assessReserve(input: AssessInput): Assessment {
 
   const maxDev = input.wrapper.assets.get(input.collateral)?.maxDev ?? 0;
   const guard: Guard = maxDev <= 0 ? { kind: 'none' }
-    : guardTarget === 'anchored' ? { kind: 'anchored', maxDev } : { kind: 'self', maxDev, windows: 1 };
+    // Deployed wrappers accept a price only if it agrees with the previous one, so a
+    // manipulated price must hold for 2 consecutive windows (Q7, MAPTLE.md §12).
+    : guardTarget === 'anchored' ? { kind: 'anchored', maxDev } : { kind: 'self', maxDev, windows: 2 };
+  const build = input.wrapper.wasmHash ? VERIFIED_WRAPPERS[input.wrapper.wasmHash] : undefined;
+  const unverified = `unverified wrapper build ${input.wrapper.wasmHash ?? '(no wasm hash)'} (Q7)`;
 
   const statusName = POOL_STATUS[status] ?? 'unknown';
   const assumptions = [
@@ -91,9 +95,13 @@ export function assessReserve(input: AssessInput): Assessment {
       : priceSource === 'external' ? `collateral is not priced from SDEX (oracle uses an off-chain symbol): the SDEX manipulation model does not apply`
       : priceSource === 'unknown' ? `price source of the pool's oracle for this asset is unknown: the SDEX manipulation model may not apply`
       : `collateral priced by Reflector from SDEX trades`,
-    maxDev > 0
-      ? `wrapper max_dev ${maxDev * 100}% treated as ${guardTarget === 'anchored' ? 'anchored to an independent price' : 'compared to the previous window'} — unverified (Q7)`
-      : `wrapper max_dev 0 read as no deviation check — unverified (Q7)`,
+    maxDev <= 0
+      ? `wrapper max_dev 0 read as no deviation check — ${build ? build.source + ', wasm verified' : unverified}`
+      : guardTarget === 'anchored'
+        ? `HYPOTHETICAL: guard anchored to an independent price at ±${maxDev * 100}% — no deployed wrapper has this check; shown as the fix`
+        : build
+          ? `wrapper max_dev ${maxDev * 100}% compares ${build.compares} — ${build.source}, wasm verified`
+          : `wrapper max_dev ${maxDev * 100}% treated as comparing the latest price with the previous one — ${unverified}`,
     `N = ${periodsAveraged} oracle period(s) averaged`,
     `empty windows ${emptyWindowsRepeat ? 'repeat' : 'do not repeat'} the last price — unverified (Q6)`,
   ];

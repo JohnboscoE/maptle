@@ -32,6 +32,26 @@ export const REFLECTOR_EXTERNAL = 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLF
 /** Oracles known to price Stellar assets from SDEX trades — the only case the manipulation model covers. */
 export const SDEX_PRICED_ORACLES = new Set([REFLECTOR_STELLAR]);
 
+// Oracle wrapper builds whose source was matched to the deployed wasm (MAPTLE.md §12 Q7).
+// Evidence: sha256 of the release wasm == on-chain wasm hash; contractmeta source_repo agrees;
+// neither build exports an upgrade function, so the deployed code cannot have changed.
+// Both compare the latest Reflector price with the previous one: a self-referential check.
+export const VERIFIED_WRAPPERS: Record<string, { source: string; compares: string }> = {
+  // github.com/yieldblox/oracle-aggregator release v2.0.0 (2025-04-16), src/price_data.rs:
+  // prices(asset, 4), accept if |p0 − p1| < p1 × max_dev / 100. Used by YieldBloxV2.
+  '8cf43882ff2e6757bef1900973ab26efb1b42b832a640a320a9b881fa501cf76': {
+    source: 'yieldblox/oracle-aggregator v2.0.0',
+    compares: 'the latest Reflector price with the previous one (prices(asset, 4), first vs second)',
+  },
+  // github.com/blend-capital/oracle-aggregator release v2.0.0 (2025-04-11), src/price_data.rs:
+  // walks back to the previous available price, rejects if |p − p_old| > p_old × max_dev / 100.
+  // Used by the v2.1 reward-zone pool and FixedV2.
+  '41df04894bf2d8291492326f7a6ab9c90a90cc9828e31990ce8aeeab42680bfd': {
+    source: 'blend-capital/oracle-aggregator v2.0.0',
+    compares: 'the latest Reflector price with the previous one (previous available round)',
+  },
+};
+
 // Blend V2 pool status codes (blend-contracts-v2 pool/src/pool/status.rs). Borrowing is
 // disabled for any status above 1 (pool/src/pool/pool.rs, require_action_allowed).
 export const POOL_STATUS: Record<number, string> = {

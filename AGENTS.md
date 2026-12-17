@@ -56,9 +56,10 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 1. ~~Run the probe~~ — **done Dec 17.** One real reserve already scored by `scripts/e2e-one-reserve.ts`.
 2. ~~Build `packages/reader`~~ — **core done Dec 17** (`assessOne` scores one target end to end; live run matches the replay).
 3. ~~`scanAll` + `npm start`~~ — **done Dec 17.**
-4. **Next:** close Q7 (what wrapper `max_dev` compares against; read the wrapper source), then testnet attestations of the snapshot hash (by Dec 22).
-5. UI, then README and docs, then the fresh-clone test.
-6. Still-open questions that change numbers: Q6 (Reflector empty windows), Q7 (what wrapper `max_dev` compares against), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
+4. ~~Close Q7~~ — **done Dec 17.** Both deployed wrappers compare the latest Reflector price with the previous one (`VERIFIED_WRAPPERS` in `known.ts`); guard = `self`, `windows: 2`.
+5. **Next:** testnet attestations of the snapshot hash (by Dec 22).
+6. UI, then README and docs, then the fresh-clone test.
+7. Still-open questions that change numbers: Q6 (Reflector empty windows), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
 
 ## Hard rules
 

@@ -28,7 +28,7 @@ test('scanAll covers every discovered pool', () => {
   assert.ok(snap.ledger > 66_000_000);
 });
 
-test('each scored pair is reported under both readings of the guard (Q7)', () => {
+test('each scored pair is reported under the deployed guard and the anchored fix (Q7)', () => {
   const xlmMain = snap.results.filter(r => r.pool === MAIN && r.collateral.code === 'XLM' && r.debt.code === 'USDC' && r.scenario === 'actual');
   assert.deepEqual(xlmMain.map(r => r.guardTarget).sort(), ['anchored', 'self']);
 });

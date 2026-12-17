@@ -59,7 +59,7 @@ export function formatReport(snap: Snapshot): string {
 
   out.push('Notes:');
   out.push('  - "safe" = most collateral the pool can accept: under a guard compared to the previous window / anchored to an independent price.');
-  out.push('    Which one the pool really has is unverified (MAPTLE.md §12 Q7), so both are shown.');
+  out.push('    Deployed wrappers compare with the previous window (verified from source, MAPTLE.md §12 Q7); the anchored column is a hypothetical fix.');
   out.push('  - WHAT-IF rows are hypothetical: the pool does not list the asset at that factor today.');
   out.push('  - Full assumptions and sources (contract IDs, ledgers, Horizon URLs) for every row are in the snapshot JSON.');
   out.push('  - Other debt assets per pair are in the JSON; this table shows USDC debt where the pool lends it.');

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { replayChain, replayHorizon, type Recording } from '../src/source.ts';
 import { discoverPools, readPool } from '../src/pool.ts';
 import { readOracleWrapper, reflectorPrice } from '../src/oracle.ts';
-import { BLEND, REFLECTOR_STELLAR } from '../src/known.ts';
+import { BLEND, REFLECTOR_STELLAR, VERIFIED_WRAPPERS } from '../src/known.ts';
 
 const rec: Recording = JSON.parse(readFileSync(new URL('../fixtures/mainnet-2026-12-17.json', import.meta.url), 'utf8'));
 const chain = replayChain(rec);
@@ -36,6 +36,13 @@ test('replay: YieldBloxV2 oracle wrapper has a 10% max_dev on USTRY over Reflect
   assert.equal(w.maxAgeSeconds, 900);
   assert.deepEqual(w.oracles[0], { address: REFLECTOR_STELLAR, decimals: 14, resolution: 300 });
   assert.ok(w.ledger > 66_000_000);
+});
+
+test('replay: the wrapper read carries its wasm hash, a verified build (Q7)', async () => {
+  const p = await readPool(chain, YIELDBLOX_V2);
+  const w = await readOracleWrapper(chain, p.config.oracle);
+  assert.equal(w.wasmHash, '8cf43882ff2e6757bef1900973ab26efb1b42b832a640a320a9b881fa501cf76');
+  assert.ok(VERIFIED_WRAPPERS[w.wasmHash!]);
 });
 
 test('replay: Reflector prices USTRY near $1.08, with its timestamp', async () => {

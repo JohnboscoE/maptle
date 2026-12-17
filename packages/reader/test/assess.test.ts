@@ -38,12 +38,33 @@ test('model input takes factors from the pool, liquidity from the debt reserve',
   assert.equal(a.risk.asks.length, 1);
 });
 
-test('the wrapper max_dev becomes a guard; its comparison target is an assumption (Q7)', () => {
-  const a = assessReserve(base);
-  assert.deepEqual(a.risk.guard, { kind: 'self', maxDev: 0.10, windows: 1 });
-  assert.ok(a.assumptions.some(s => /Q7/.test(s)));
-  const anchored = assessReserve({ ...base, guardTarget: 'anchored' });
-  assert.deepEqual(anchored.risk.guard, { kind: 'anchored', maxDev: 0.10 });
+// Q7, resolved 2026-12-17 from source: both deployed wrappers compare the latest
+// Reflector price with the previous one. A manipulated price must hold for 2 windows.
+const YB_WASM = '8cf43882ff2e6757bef1900973ab26efb1b42b832a640a320a9b881fa501cf76';
+const BLEND_WASM = '41df04894bf2d8291492326f7a6ab9c90a90cc9828e31990ce8aeeab42680bfd';
+
+test('the wrapper max_dev is a self-referential guard over two consecutive windows', () => {
+  assert.deepEqual(assessReserve(base).risk.guard, { kind: 'self', maxDev: 0.10, windows: 2 });
+});
+
+test('a verified wrapper build names its source and what it compares', () => {
+  const a = assessReserve({ ...base, wrapper: { ...base.wrapper, wasmHash: YB_WASM } });
+  const s = a.assumptions.join('\n');
+  assert.match(s, /yieldblox\/oracle-aggregator/);
+  assert.match(s, /latest Reflector price with the previous one/);
+  assert.doesNotMatch(s, /unverified \(Q7\)/);
+  assert.match(assessReserve({ ...base, wrapper: { ...base.wrapper, wasmHash: BLEND_WASM } }).assumptions.join('\n'),
+    /blend-capital\/oracle-aggregator/);
+});
+
+test('an unknown wrapper build keeps its guard semantics marked unverified', () => {
+  assert.match(assessReserve(base).assumptions.join('\n'), /unverified wrapper build.*Q7/);
+});
+
+test('the anchored guard is a hypothetical fix, labelled as such', () => {
+  const a = assessReserve({ ...base, guardTarget: 'anchored' });
+  assert.deepEqual(a.risk.guard, { kind: 'anchored', maxDev: 0.10 });
+  assert.match(a.assumptions.join('\n'), /HYPOTHETICAL: guard anchored to an independent price/);
 });
 
 test('max_dev 0 is read as no deviation check, and says so', () => {

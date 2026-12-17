@@ -359,7 +359,7 @@ The last row is the core finding: **even with a perfect oracle, a thin market ca
 #### First real reserve (Dec 17, ledger ~66,034,928)
 
 Inputs: USTRY/USDC book from Horizon (12 asks, ~$271k; 17 bids, ~$259k), `c_factor`, USDC `l_factor` 0.95, supply cap and USDC liquidity from `get_reserve` (lendable L ≈ $14,806 after `max_util`), fair price P = Reflector `lastprice` ($1.0817).
-Assumed: USDC = $1, P = Reflector (not NAV or RedStone), guard = self-referential 10% (Q7 open), N = 1.
+Assumed: USDC = $1, P = Reflector (not NAV or RedStone), guard = self-referential 10% (Q7 then open; since closed: it compares with the previous window, so the reader now uses 2 windows), N = 1.
 
 | Scenario | Tier | Result |
 |---|---|---|
@@ -512,7 +512,7 @@ Run Dec 17 against mainnet (ledgers ~66,034,760 to ~66,034,930).
 | Q4 | Order book depth for a thin RWA pair | ✅ USTRY/USDC: ~$271k asks, ~$259k bids, spread ~0.05%. CETES/USDC ~$172k asks / ~$263k bids; TESOURO/USDC ~$50k / ~$53k. XLM pairs far thinner (USTRY/XLM ~3,277 XLM of asks) | RWA/USDC markets are no longer dead; model gives non-trivial numbers |
 | Q5 | Does Horizon still serve Feb 2026 USTRY trades? | ✅ Yes, from 2025-11-06. The $106.7373 attack trade at 2026-02-22T00:10:21Z is there | The replay demo uses real data |
 | Q6 | Does Reflector repeat the last price in an empty window? | ⬜ Open | `emptyWindowsRepeat` |
-| Q7 | Did Blend's oracle wrapper change after Feb 22? | 🟡 Partly. YieldBloxV2's wrapper (wasm `8cf43882…`) still has `max_dev` 10 for USTRY and CETES. The v2.1 pool uses a different wasm (`41df0489…`). What `max_dev` compares against is not readable from storage; needs the source | Guard classification |
+| Q7 | Did Blend's oracle wrapper change after Feb 22? What does `max_dev` compare against? | ✅ Closed from source. Both deployed wrappers are verified builds: wasm `8cf43882…` = `yieldblox/oracle-aggregator` v2.0.0 (YieldBloxV2), wasm `41df0489…` = `blend-capital/oracle-aggregator` v2.0.0 (v2.1 pool, FixedV2). The release wasm's sha256 equals the on-chain hash, `contractmeta` `source_repo` agrees, and neither exports an upgrade function, so the code has not changed. Both compare the latest Reflector price with the **previous** one (YieldBlox: `prices(asset, 4)`, first vs second; Blend: previous available round). The guard is self-referential: a manipulated price must hold for **2 consecutive windows**. YieldBloxV2 still has `max_dev` 10 for USTRY and CETES | Guard = `self`, `windows: 2` for known builds; an unknown wasm is labelled unverified. The anchored guard is shown only as a hypothetical fix |
 | Q8 | Do DEX offers cross liquidity pools (CAP-38)? | ⬜ Open | Whether AMM depth counts |
 | Q9 | How do Blend liquidation auctions price collateral? | ⬜ Open | Liquidation floor |
 | Q10 | Fair-price source per asset | 🟡 Reflector `lastprice` works as a stand-in (USTRY $1.0817). RedStone or NAV not yet read | `P` |
