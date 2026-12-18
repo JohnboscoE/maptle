@@ -175,6 +175,10 @@ If a scan finds a live pool with real funds scoring CRITICAL or HIGH, MAPTLE wri
 
 [Stellar Oracle Shield](https://communityfund.stellar.org/submissions/recQ4g4OKMNXnHQX4) monitors oracle health and adds circuit breakers. [safe-oracle](https://docs.rs/crate/safe-oracle/latest) filters prices at read time. MAPTLE does neither: it sizes how much of an asset a pool can list, from live market depth. More in [`MAPTLE.md` §5](MAPTLE.md#5-related-work-and-positioning).
 
+## Licence
+
+[MIT](LICENSE).
+
 ## Sources
 
 Incident write-ups, protocol docs and data APIs are listed in [`MAPTLE.md` §21](MAPTLE.md#21-references).

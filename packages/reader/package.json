@@ -1,5 +1,6 @@
 {
   "name": "@maptle/reader",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "dependencies": { "@stellar/stellar-sdk": "^17.5.0" },
