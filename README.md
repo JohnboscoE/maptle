@@ -60,7 +60,7 @@ For example, CETES as collateral against USDC in `YieldBloxV2`, as a what-if:
 
 The second row is the finding behind MAPTLE: with a sound guard the limit becomes market depth. A perfect oracle still can't make a thin market back a large listing.
 
-One caveat on reading the "anchored" column: it keeps each asset's own `max_dev`. For an asset whose wrapper has no deviation check (AQUA in `YieldBloxV2`), there is nothing to anchor, so it stays CRITICAL.
+One caveat on the "anchored" reading: it keeps each asset's own `max_dev`. Where the oracle has no deviation check at all (XLM and AQUA in `YieldBloxV2`), there is nothing to anchor: the pool would first need to add a check. The web page shows those rows as "No check to anchor"; the registry stores the same reading under both guards.
 
 ## Check the numbers yourself
 

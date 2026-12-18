@@ -7,3 +7,4 @@ apps/web/dist/
 *.tsbuildinfo
 
 .vercel
+.claude/worktrees/
