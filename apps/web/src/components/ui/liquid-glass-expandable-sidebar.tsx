@@ -310,19 +310,29 @@ const navigationStyles = `
 .gn-sidebar-account > svg { margin-inline-start: auto; }
 .gn-sidebar[data-expanded="false"] :is(.gn-sidebar-row a, .gn-sidebar-account) { justify-content: center; padding-inline: 0; }
 .gn-sidebar[data-expanded="false"] .gn-sidebar-row a[data-selected="true"]::after { position: absolute; inset-inline-end: 5px; }
+/* Collapsed: the label stays in the accessibility tree (visually hidden), and shows as a tooltip on hover or focus. */
 .gn-sidebar[data-expanded="false"] .gn-sidebar-label {
-  display: none;
   position: absolute;
   inset-inline-start: calc(100% + 8px);
   z-index: 2;
-  inline-size: max-content;
-  max-inline-size: 144px;
-  padding: 6px 9px;
+  inline-size: 1px;
+  max-inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
   background: var(--gn-card);
   border-radius: 7px;
   box-shadow: 0 4px 12px color-mix(in srgb, var(--gn-shadow) 18%, transparent);
 }
-.gn-sidebar[data-expanded="false"] a:is(:hover, :focus-visible) .gn-sidebar-label { display: block; }
+.gn-sidebar[data-expanded="false"] a:is(:hover, :focus-visible) .gn-sidebar-label {
+  inline-size: max-content;
+  max-inline-size: 144px;
+  block-size: auto;
+  padding: 6px 9px;
+  overflow: visible;
+  clip-path: none;
+}
 
 @media (forced-colors: active) {
   .gn-sidebar a { color: LinkText; }
@@ -534,7 +544,7 @@ export function GlassSidebar({
         href={item.href}
         data-nav-id={item.id}
         data-selected={selected}
-        aria-current={selected ? "page" : undefined}
+        aria-current={selected ? "location" : undefined}
         onClick={e => { if (isPlainNavigation(e)) onNavigate?.(item, e); }}
       >
         {item.icon && <span className="gn-sidebar-icon" aria-hidden>{item.icon}</span>}

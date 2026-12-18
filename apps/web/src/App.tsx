@@ -3,7 +3,7 @@ import { ExternalLink, FileCheck2, Info, Landmark, ShieldCheck } from 'lucide-re
 import { GlassSidebar, type SidebarGroup } from '@/components/ui/liquid-glass-expandable-sidebar';
 import { cn } from '@/lib/utils';
 import {
-  snapshot, attestation, registry, lines, poolName, protocolLabel, isTemplar, isUsdc, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
+  snapshot, attestation, registry, lines, poolName, protocolLabel, isTemplar, isUsdc, poolStatus, notScored, usd, BINDING, short, explorer, type Line, type Pool, type Row,
 } from './data';
 
 import { AttackSequence } from './components/attack-sequence';
@@ -17,11 +17,7 @@ const TIER: Record<string, { label: string; dot: string }> = {
 
 function Tier({ row }: { row: Row }) {
   if (row.tier === 'n/a') {
-    return (
-      <span className="text-muted-foreground" title="This pool's oracle does not price the asset from SDEX trades, so buying up the order book does not move it.">
-        Not scored
-      </span>
-    );
+    return <span className="text-muted-foreground">Not scored</span>;
   }
   const t = TIER[row.tier] ?? { label: row.tier, dot: 'bg-muted-foreground' };
   return (
@@ -32,46 +28,93 @@ function Tier({ row }: { row: Row }) {
   );
 }
 
-function Scenario({ row }: { row: Row }) {
-  const c = `c ${row.cFactor.toFixed(2)}`;
+function Scenario({ row, disabled }: { row: Row; disabled: boolean }) {
+  const c = `collateral factor ${row.cFactor.toFixed(2)}`;
   return row.scenario === 'actual'
     ? <span>As listed <span className="text-muted-foreground">({c})</span></span>
-    : <span>What if listed <span className="text-muted-foreground">({c}, hypothetical)</span></span>;
+    : (
+      <span>
+        What if listed <span className="text-muted-foreground">({c}, hypothetical{disabled && '; assumes borrowing is turned back on'})</span>
+      </span>
+    );
 }
 
 function PoolTable({ pool, all }: { pool: Pool; all: boolean }) {
-  const rows = lines(pool.id).filter(l => all || isUsdc(l.today.debt));
+  const every = lines(pool.id);
+  const rows = every.filter(l => all || isUsdc(l.today.debt));
+  const disabled = pool.status != null && pool.status > 1;
+  const skipped = notScored(pool.id);
+  const hasUnscored = rows.some(l => l.today.tier === 'n/a' || l.anchored.tier === 'n/a');
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] border-collapse text-left text-[0.9375rem]">
-        <thead className="text-sm text-muted-foreground">
-          <tr className="border-b border-border">
-            <th scope="col" className="py-2 pr-4 font-medium">Collateral → borrowed</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Listing</th>
-            <th scope="col" className="py-2 pr-4 font-medium">Today's oracle guard</th>
-            <th scope="col" className="py-2 pr-4 font-medium">With an anchored guard</th>
-            <th scope="col" className="py-2 pr-4 text-right font-medium">Safe size today</th>
-            <th scope="col" className="py-2 font-medium">Limited by</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ key, today, anchored, check }: Line) => (
-            <tr key={key} className="border-b border-border/70 align-baseline">
-              <th scope="row" className="py-2.5 pr-4 font-semibold">{today.collateral.code} → {today.debt.code}</th>
-              <td className="py-2.5 pr-4"><Scenario row={today} /></td>
-              <td className="py-2.5 pr-4"><Tier row={today} /></td>
-              <td className="py-2.5 pr-4">
-                {check === 'none'
-                  ? <span className="text-muted-foreground">No check to anchor</span>
-                  : <Tier row={anchored} />}
-              </td>
-              <td className="py-2.5 pr-4 text-right">{usd(today.safeUsd)}</td>
-              <td className="py-2.5">{BINDING[today.binding]}</td>
-            </tr>
+    <>
+      {disabled && (
+        <p className="mb-3 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
+          Borrowing is disabled in this pool, so nothing can be borrowed from it today.
+          {every.some(l => l.today.scenario === 'what-if') && ' "What if" rows assume borrowing is turned back on at the factor shown.'}
+        </p>
+      )}
+      {rows.length > 0 ? (
+        <>
+          <p className="mb-1 text-sm text-muted-foreground xl:hidden">Scroll the table sideways to see every column.</p>
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label={`${poolName(pool)}: collateral and borrowed asset rows`}
+            className="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            <table className="w-full min-w-[720px] border-collapse text-left text-[0.9375rem]">
+              <thead className="text-sm text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th scope="col" className="py-2 pr-4 font-medium">Collateral → borrowed</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Listing</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Today's oracle guard</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">With an anchored guard</th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">Safe size today</th>
+                  <th scope="col" className="py-2 font-medium">Limited by</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ key, today, anchored, check }: Line) => (
+                  <tr key={key} className="border-b border-border/70 align-baseline">
+                    <th scope="row" className="py-2.5 pr-4 font-semibold">{today.collateral.code} → {today.debt.code}</th>
+                    <td className="py-2.5 pr-4"><Scenario row={today} disabled={disabled} /></td>
+                    <td className="py-2.5 pr-4"><Tier row={today} /></td>
+                    <td className="py-2.5 pr-4">
+                      {check === 'none'
+                        ? <span className="text-muted-foreground">No check to anchor</span>
+                        : <Tier row={anchored} />}
+                    </td>
+                    <td className="py-2.5 pr-4 text-right">{usd(today.safeUsd)}</td>
+                    <td className="py-2.5">{BINDING[today.binding]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {hasUnscored && (
+            <p className="mt-2 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
+              Not scored: this pool's oracle does not price the asset from Stellar DEX trades, so only the
+              liquidation limit applies.
+            </p>
+          )}
+        </>
+      ) : every.length > 0 ? (
+        <p className="max-w-[72ch] rounded-md border border-border px-4 py-3 text-sm leading-relaxed">
+          This pool has no USDC borrowing rows. Choose "Show every borrowed asset" above to see the other borrowed assets.
+        </p>
+      ) : (
+        <p className="max-w-[72ch] rounded-md border border-border px-4 py-3 text-sm leading-relaxed">
+          MAPTLE scored no collateral in this pool, so there are no rows to show.
+        </p>
+      )}
+      {skipped.length > 0 && (
+        <ul className="mt-3 max-w-[72ch] list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted-foreground">
+          {skipped.map((k, i) => (
+            <li key={i}><span className="font-medium text-foreground">{k.collateral}</span> not scored: {k.reason}</li>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -132,8 +175,27 @@ export default function App() {
         </div>
       </section>
 
+      <nav aria-label="Page sections" className="sticky top-0 z-20 border-b border-border bg-background md:hidden">
+        <ul className="flex gap-1 overflow-x-auto px-3 py-1">
+          {NAV.flatMap(g => g.items).map(i => (
+            <li key={i.id} className="shrink-0">
+              <a
+                href={i.href}
+                aria-current={i.id === active ? 'location' : undefined}
+                className={cn(
+                  'flex min-h-11 items-center whitespace-nowrap rounded-md px-3 text-sm hover:bg-card',
+                  i.id === active && 'bg-card font-bold',
+                )}
+              >
+                {i.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
       <div className="mx-auto flex max-w-7xl gap-6 px-3 sm:gap-10 sm:px-6">
-      <aside className="sticky top-4 z-10 mt-14 self-start">
+      <aside className="sticky top-4 z-10 mt-14 hidden self-start md:block">
         <GlassSidebar
           brand={{ name: 'MAPTLE', caption: 'Stellar lending risk', mark: <span className="type-wide text-sm font-extrabold">M</span> }}
           groups={NAV}
@@ -149,8 +211,8 @@ export default function App() {
         />
       </aside>
 
-      <main className="min-w-0 flex-1 pb-24 pt-14">
-        <header id="overview" className="max-w-[68ch] scroll-mt-6">
+      <main className="min-w-0 flex-1 break-words pb-24 pt-14">
+        <header id="overview" className="max-w-[68ch] scroll-mt-20 md:scroll-mt-6">
           <h2 className="type-wide text-2xl font-bold">What MAPTLE checks</h2>
           <p className="mt-4 text-lg leading-relaxed">
             Lending pools on Blend and Templar Precept value collateral with an oracle price. MAPTLE reads each
@@ -166,19 +228,25 @@ export default function App() {
         </header>
 
         <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-b-2 border-foreground pb-3">
-          <h2 id="pools" className="type-wide scroll-mt-6 text-2xl font-bold">Pools</h2>
-          <button
-            type="button"
-            onClick={() => setAll(a => !a)}
-            aria-pressed={all}
-            className="rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium hover:border-foreground"
-          >
-            {all ? 'Show USDC borrowing only' : 'Show every borrowed asset'}
-          </button>
+          <h2 id="pools" className="type-wide scroll-mt-20 md:scroll-mt-6 text-2xl font-bold">Pools</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm text-muted-foreground">Showing {all ? 'every borrowed asset' : 'USDC borrowing only'}</span>
+            <button
+              type="button"
+              onClick={() => setAll(a => !a)}
+              aria-pressed={all}
+              className={cn(
+                'rounded-md border px-3 py-1.5 text-sm font-medium hover:border-foreground',
+                all ? 'border-foreground bg-foreground text-background' : 'border-border bg-card',
+              )}
+            >
+              Show every borrowed asset
+            </button>
+          </div>
         </div>
 
         {snapshot.pools.map(pool => (
-          <section key={pool.id} id={`pool-${pool.id}`} aria-labelledby={`pool-title-${pool.id}`} className="mt-10 scroll-mt-6">
+          <section key={pool.id} id={`pool-${pool.id}`} aria-labelledby={`pool-title-${pool.id}`} className="mt-10 scroll-mt-20 md:scroll-mt-6">
             <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <h3 id={`pool-title-${pool.id}`} className="text-xl font-bold">{poolName(pool)}</h3>
               <span className="text-sm text-muted-foreground">{protocolLabel(pool)}, {poolStatus(pool.status).toLowerCase()}</span>
@@ -186,7 +254,7 @@ export default function App() {
                 {short(pool.id)} <ExternalLink aria-hidden className="size-3.5" /><span className="sr-only">(opens Stellar Expert)</span>
               </a>
             </div>
-            {isTemplar(pool) && (
+            {isTemplar(pool) && lines(pool.id).length > 0 && (
               <p className="mb-3 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
                 This pool's oracle prices from off-chain feeds, so trades on the Stellar DEX can't move it and the
                 manipulation check doesn't apply. The safe size here is the liquidation limit only: how much
@@ -206,8 +274,13 @@ export default function App() {
           so those rows say "No check to anchor" instead of a rating. "What if" rows are hypothetical: the
           pool does not list the asset at that factor.
         </p>
+        <p className="mt-4 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
+          Collateral factor: the share of the collateral's value that can be borrowed against it. A factor of
+          0.00 means the pool does not accept the asset as collateral. USDC, the quote asset of every order
+          book, is not scored as collateral.
+        </p>
 
-        <section id="verify" aria-labelledby="verify-title" className="mt-16 max-w-[72ch] scroll-mt-6">
+        <section id="verify" aria-labelledby="verify-title" className="mt-16 max-w-[72ch] scroll-mt-20 md:scroll-mt-6">
           <h2 id="verify-title" className="type-wide border-b-2 border-foreground pb-3 text-2xl font-bold">Check these numbers yourself</h2>
           <p className="mt-5 leading-relaxed">
             The scan file's SHA-256 is written to the Stellar testnet, so anyone can confirm it has not
@@ -217,7 +290,7 @@ export default function App() {
             <dt className="text-muted-foreground">Testnet transaction</dt>
             <dd>
               <a href={explorer.testnetTx(attestation.txHash)} className="inline-flex items-center gap-1 break-all underline decoration-border underline-offset-4 hover:decoration-foreground">
-                {short(attestation.txHash)} <ExternalLink aria-hidden className="size-3.5" />
+                <span className="sr-only">Attestation transaction </span>{short(attestation.txHash)} <ExternalLink aria-hidden className="size-3.5" /><span className="sr-only">(opens Stellar Expert)</span>
               </a>
             </dd>
             <dt className="text-muted-foreground">Scan file</dt>
@@ -228,7 +301,7 @@ export default function App() {
               <dt className="text-muted-foreground">Registry contract</dt>
               <dd>
                 <a href={explorer.testnetContract(registry.contractId)} className="inline-flex items-center gap-1 break-all underline decoration-border underline-offset-4 hover:decoration-foreground">
-                  {short(registry.contractId)} <ExternalLink aria-hidden className="size-3.5" />
+                  <span className="sr-only">Registry contract </span>{short(registry.contractId)} <ExternalLink aria-hidden className="size-3.5" /><span className="sr-only">(opens Stellar Expert)</span>
                 </a>
               </dd>
             </>}

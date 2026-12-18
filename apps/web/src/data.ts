@@ -4,7 +4,8 @@
 import attestations from '../../../snapshots/attestations.json';
 import registryLog from '../../../snapshots/registry.json';
 
-const files = import.meta.glob('../../../snapshots/attested/*.json', { eager: true, import: 'default' }) as Record<string, Snapshot>;
+// Lazy: each attested file becomes its own chunk, and only the latest is fetched (top-level await below).
+const files = import.meta.glob('../../../snapshots/attested/*.json', { import: 'default' }) as Record<string, () => Promise<Snapshot>>;
 
 export interface Asset { code: string; issuer: string | null; sac: string }
 export interface Row {
@@ -15,7 +16,8 @@ export interface Row {
   assumptions: string[];
 }
 export interface Pool { id: string; version: string; status: number | null; foundVia: string[]; reserves: string[] }
-export interface Snapshot { ledger: number; ledgerClosedAt?: string; pools: Pool[]; results: Row[] }
+export interface Skipped { pool: string; collateral: string; reason: string }
+export interface Snapshot { ledger: number; ledgerClosedAt?: string; pools: Pool[]; results: Row[]; skipped: Skipped[] }
 
 /**
  * USDC by issuer, never by code (copycat issuers exist). Circle's issuer, as read on chain from the
@@ -30,7 +32,11 @@ export const registry = registryLog.publications.some(p => p.sha256 === attestat
   ? { contractId: registryLog.contractId, wasmHash: registryLog.wasmHash } : null;
 const path = Object.keys(files).find(p => p.endsWith(`/${attestation.ledger}.json`));
 if (!path) throw new Error(`attested snapshot ${attestation.file} is missing`);
-export const snapshot = files[path];
+export const snapshot: Snapshot = await files[path]();
+
+/** Collateral the scan skipped in a pool, with the reason. The quote asset (USDC) is left out: it is never scored as collateral. */
+export const notScored = (poolId: string) =>
+  (snapshot.skipped ?? []).filter(k => k.pool === poolId && !k.reason.startsWith('quote asset'));
 
 /**
  * Does the pool's oracle wrapper have a deviation check (max_dev) for this collateral?
