@@ -72,7 +72,13 @@ const STATUS: Record<number, string> = {
 export const poolStatus = (s: number | null) => s == null ? 'Status unknown'
   : `${STATUS[s] ?? `Status ${s}`}${s > 1 ? ': borrowing disabled' : ''}`;
 
+/** Templar Precept pools (Q11) carry the version "precept …"; everything else is Blend. */
+export const isTemplar = (p: Pool) => p.version.startsWith('precept');
+export const protocolLabel = (p: Pool) => isTemplar(p) ? `Templar Precept ${p.version.replace('precept ', '')}` : `Blend ${p.version}`;
+
 export function poolName(p: Pool): string {
+  // Templar pools pair one asset with USDC: name them by that asset, as Templar's registry does.
+  if (isTemplar(p)) return `Templar ${p.reserves.filter(r => r !== 'USDC').join(', ') || 'pool'} / USDC`;
   const seed = p.foundVia.map(v => /seed (\S+)/.exec(v)?.[1]).find(Boolean);
   if (seed) return seed;
   if (p.foundVia.some(v => v.startsWith('reward-zone'))) return `Reward-zone pool (${p.version})`;

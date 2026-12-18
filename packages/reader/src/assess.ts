@@ -5,9 +5,9 @@
 import type { ReserveRisk, Guard } from '../../model/cost-model.ts';
 import type { Pool, PoolReserve } from './pool.ts';
 import type { Book } from './orderbook.ts';
-import type { OraclePrice, OracleWrapperRead } from './oracle.ts';
+import type { OraclePrice, OracleWrapperRead, TemplarAdapterRead } from './oracle.ts';
 import type { ClassicAsset } from './asset.ts';
-import { SDEX_PRICED_ORACLES, POOL_STATUS, VERIFIED_WRAPPERS, borrowingAllowed } from './known.ts';
+import { SDEX_PRICED_ORACLES, KNOWN_OFFCHAIN_ORACLES, POOL_STATUS, VERIFIED_WRAPPERS, VERIFIED_REFLECTOR, TEMPLAR_ADAPTER_WASM, borrowingAllowed } from './known.ts';
 
 export interface AssessInput {
   pool: Pool;
@@ -15,10 +15,14 @@ export interface AssessInput {
   debt: string;                          // SAC address of the borrowed reserve
   book: Book;                            // collateral priced in USD
   bookUrl: string;
-  fairPrice: OraclePrice;
-  wrapper: OracleWrapperRead;
+  /** P in USDC. `detail` (from chooseFairPrice) says where it came from; without it the old wording is used. */
+  fairPrice: OraclePrice & { detail?: string };
+  /** The pool's oracle: a Blend oracle wrapper, or (Templar Precept) the pool's oracle adapter. */
+  wrapper: OracleWrapperRead | TemplarAdapterRead;
+  /** Wasm hash of the Reflector contract behind an SDEX-priced asset; decides emptyWindowsRepeat (Q6). */
+  reflectorWasm?: string | null;
   guardTarget?: 'self' | 'anchored';     // what max_dev compares against — unverified (Q7), default 'self'
-  emptyWindowsRepeat?: boolean;          // unverified (Q6), default true
+  emptyWindowsRepeat?: boolean;          // overrides the Reflector build's behaviour (Q6); unknown build: true
   periodsAveraged?: number;              // default 1
   quoteUsd?: number;                     // USD price of the book's quote asset, default 1 (USDC assumed $1)
   debtUsd?: number;                      // USD price of the borrowed asset, default 1
@@ -30,6 +34,7 @@ export interface Provenance {
   collateral: ClassicAsset & { sac: string };
   debt: ClassicAsset & { sac: string };
   oracleWrapper: string; oracleWrapperLedger: number; oracleWrapperWasm: string | null;
+  reflectorWasm?: string | null;
   fairPriceOracle: string; fairPriceLedger: number; fairPriceTimestamp: number;
   orderBook: string;
 }
@@ -48,13 +53,29 @@ export interface Assessment {
   priceSource: PriceSource; borrowingEnabled: boolean;
 }
 
-function priceSourceOf(wrapper: OracleWrapperRead, sac: string): PriceSource {
+const isTemplar = (w: AssessInput['wrapper']): w is TemplarAdapterRead => 'runtime' in w;
+
+function priceSourceOf(wrapper: AssessInput['wrapper'], sac: string): PriceSource {
+  if (isTemplar(wrapper)) {
+    // SDEX-priced if any source reads SDEX; external only if every source is a known off-chain oracle.
+    const t = wrapper.assets.get(sac);
+    if (!t || !t.sources.length) return 'unpriced';
+    if (t.sources.some(x => SDEX_PRICED_ORACLES.has(x.oracle))) return 'sdex';
+    return t.sources.every(x => KNOWN_OFFCHAIN_ORACLES.has(x.oracle)) ? 'external' : 'unknown';
+  }
   const entry = wrapper.assets.get(sac);
   if (!entry) return 'unpriced';
   const kind = Array.isArray(entry.source) ? entry.source[0] : undefined;
   if (kind === 'Other') return 'external';
   const oracle = wrapper.oracles.find((_, i) => i === entry.oracleIndex)?.address;
   return kind === 'Stellar' && oracle && SDEX_PRICED_ORACLES.has(oracle) ? 'sdex' : 'unknown';
+}
+
+function templarLine(t: TemplarAdapterRead, sac: string): string {
+  const a = t.assets.get(sac);
+  const build = t.wasmHash === TEMPLAR_ADAPTER_WASM ? 'Precept v0.1.1 adapter, wasm matches Templar\'s registry' : `unknown adapter build ${t.wasmHash ?? '(none)'}`;
+  const list = a ? a.sources.map(x => `${x.oracle.slice(0, 6)}… ${JSON.stringify(x.asset)}`).join(', ') : 'none';
+  return `Templar oracle adapter ${t.id} (${build}), runtime ${t.runtime}: sources ${list}; min_sources ${a?.minSources ?? '?'}, max age ${a?.maxAgeSecs ?? '?'} s; no deviation check is modelled`;
 }
 
 function reserveOf(pool: Pool, sac: string): PoolReserve {
@@ -67,7 +88,8 @@ export function assessReserve(input: AssessInput): Assessment {
   const col = reserveOf(input.pool, input.collateral);
   const debt = reserveOf(input.pool, input.debt);
   const guardTarget = input.guardTarget ?? 'self';
-  const emptyWindowsRepeat = input.emptyWindowsRepeat ?? true;
+  const reflectorBuild = input.reflectorWasm ? VERIFIED_REFLECTOR[input.reflectorWasm] : undefined;
+  const emptyWindowsRepeat = input.emptyWindowsRepeat ?? reflectorBuild?.emptyWindowsRepeat ?? true;
   const periodsAveraged = input.periodsAveraged ?? 1;
   const quoteUsd = input.quoteUsd ?? 1;
   const debtUsd = input.debtUsd ?? 1;
@@ -78,7 +100,8 @@ export function assessReserve(input: AssessInput): Assessment {
   // A what-if asks "what if this pool listed the asset", which presumes it can lend.
   const borrowingEnabled = whatIf || borrowingAllowed(status);
 
-  const maxDev = input.wrapper.assets.get(input.collateral)?.maxDev ?? 0;
+  const templar = isTemplar(input.wrapper) ? input.wrapper : null;
+  const maxDev = templar ? 0 : (input.wrapper as OracleWrapperRead).assets.get(input.collateral)?.maxDev ?? 0;
   const guard: Guard = maxDev <= 0 ? { kind: 'none' }
     // Deployed wrappers accept a price only if it agrees with the previous one, so a
     // manipulated price must hold for 2 consecutive windows (Q7, MAPTLE.md §12).
@@ -90,21 +113,31 @@ export function assessReserve(input: AssessInput): Assessment {
   const assumptions = [
     `quote asset = $${quoteUsd} (order book converted at this price)`,
     `debt asset = $${debtUsd} (pool liquidity converted at this price)`,
-    `fair price = oracle ${input.fairPrice.oracle} lastprice, not issuer NAV or an independent feed (Q10)`,
+    input.fairPrice.detail ? `fair price = ${input.fairPrice.detail}`
+      : `fair price = oracle ${input.fairPrice.oracle} lastprice, not issuer NAV or an independent feed (Q10)`,
     priceSource === 'unpriced' ? `collateral is not priced by the pool's oracle ${input.wrapper.id}: the pool cannot value it`
-      : priceSource === 'external' ? `collateral is not priced from SDEX (oracle uses an off-chain symbol): the SDEX manipulation model does not apply`
+      : priceSource === 'external' ? (templar
+          ? `collateral is not priced from SDEX (every source of the pool's oracle is a known off-chain oracle): the SDEX manipulation model does not apply`
+          : `collateral is not priced from SDEX (oracle uses an off-chain symbol): the SDEX manipulation model does not apply`)
       : priceSource === 'unknown' ? `price source of the pool's oracle for this asset is unknown: the SDEX manipulation model may not apply`
       : `collateral priced by Reflector from SDEX trades`,
-    maxDev <= 0
+    templar ? templarLine(templar, input.collateral)
+    : maxDev <= 0
       ? `wrapper max_dev 0 read as no deviation check — ${build ? build.source + ', wasm verified' : unverified}`
       : guardTarget === 'anchored'
         ? `HYPOTHETICAL: guard anchored to an independent price at ±${maxDev * 100}% — no deployed wrapper has this check; shown as the fix`
         : build
           ? `wrapper max_dev ${maxDev * 100}% compares ${build.compares} — ${build.source}, wasm verified`
           : `wrapper max_dev ${maxDev * 100}% treated as comparing the latest price with the previous one — ${unverified}`,
-    `N = ${periodsAveraged} oracle period(s) averaged`,
-    `empty windows ${emptyWindowsRepeat ? 'repeat' : 'do not repeat'} the last price — unverified (Q6)`,
   ];
+  if (!templar) assumptions.push(
+    `N = ${periodsAveraged} oracle period(s) averaged`,
+    input.emptyWindowsRepeat !== undefined
+      ? `empty windows ${emptyWindowsRepeat ? 'repeat' : 'do not repeat'} the last price — set by the caller (Q6)`
+      : reflectorBuild
+        ? `empty windows do${emptyWindowsRepeat ? '' : ' not'} repeat the last price (${reflectorBuild.source}, wasm verified): a manipulated price must appear in 2 rounds (Q6)`
+        : `empty windows repeat the last price — unverified Reflector build ${input.reflectorWasm ?? '(not read)'}, assumed for safety (Q6)`,
+  );
   if (!borrowingAllowed(status) && !whatIf) {
     assumptions.unshift(`pool status ${status} (${statusName}): borrowing disabled, so nothing is extractable today`);
   }
@@ -131,6 +164,7 @@ export function assessReserve(input: AssessInput): Assessment {
     collateral: { ...col.classic, sac: col.asset },
     debt: { ...debt.classic, sac: debt.asset },
     oracleWrapper: input.wrapper.id, oracleWrapperLedger: input.wrapper.ledger, oracleWrapperWasm: input.wrapper.wasmHash,
+    ...(input.reflectorWasm !== undefined ? { reflectorWasm: input.reflectorWasm } : {}),
     fairPriceOracle: input.fairPrice.oracle, fairPriceLedger: input.fairPrice.ledger, fairPriceTimestamp: input.fairPrice.timestamp,
     orderBook: input.bookUrl,
   };

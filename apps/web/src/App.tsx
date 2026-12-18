@@ -3,7 +3,7 @@ import { ExternalLink, FileCheck2, Info, Landmark, ShieldCheck } from 'lucide-re
 import { GlassSidebar, type SidebarGroup } from '@/components/ui/liquid-glass-expandable-sidebar';
 import { cn } from '@/lib/utils';
 import {
-  snapshot, attestation, registry, lines, poolName, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
+  snapshot, attestation, registry, lines, poolName, protocolLabel, isTemplar, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
 } from './data';
 
 import { AttackSequence } from './components/attack-sequence';
@@ -120,11 +120,11 @@ export default function App() {
               How much collateral can a Stellar lending pool safely accept?
             </h1>
             <p className="mt-6 text-lg leading-relaxed">
-              MAPTLE prices the attack on the right for every collateral in every Blend pool it finds: what
-              it costs to push the oracle price, and what a borrower could take out once it moves.
+              MAPTLE prices this attack for every collateral in the Blend and Templar Precept pools it finds:
+              what it costs to push the oracle price, and what a borrower could take out once it moves.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#pools" className="rounded-md bg-foreground px-4 py-2.5 font-semibold text-background hover:bg-foreground/90">See every pool</a>
+              <a href="#pools" className="rounded-md bg-foreground px-4 py-2.5 font-semibold text-background hover:bg-foreground/90">See the pools</a>
               <a href="#verify" className="rounded-md border border-foreground px-4 py-2.5 font-semibold hover:bg-card">Check the numbers</a>
             </div>
           </div>
@@ -153,14 +153,15 @@ export default function App() {
         <header id="overview" className="max-w-[68ch] scroll-mt-6">
           <h2 className="type-wide text-2xl font-bold">What MAPTLE checks</h2>
           <p className="mt-4 text-lg leading-relaxed">
-            Blend pools value collateral with an oracle price. MAPTLE reads each pool and the live order book
-            behind its oracle, and finds the most collateral a pool can accept before pushing the price up
-            costs less than what a borrower could take out.
+            Lending pools on Blend and Templar Precept value collateral with an oracle price. MAPTLE reads each
+            pool, its oracle and the asset's order book on the Stellar DEX, and finds the most collateral a pool
+            can accept: before pushing the price up costs less than what a borrower could take out, and before
+            liquidators would run out of buyers.
           </p>
           <p className="mt-4 leading-relaxed text-muted-foreground">
             Scan of Stellar mainnet ledger {snapshot.ledger.toLocaleString('en-US')}
             {closed && <>, closed {closed}</>}. {snapshot.pools.length} pools, found through Blend's backstop
-            reward zones and its published pool list.
+            reward zones and published pool list, and Templar's deployment registry.
           </p>
         </header>
 
@@ -180,11 +181,19 @@ export default function App() {
           <section key={pool.id} id={`pool-${pool.id}`} aria-labelledby={`pool-title-${pool.id}`} className="mt-10 scroll-mt-6">
             <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <h3 id={`pool-title-${pool.id}`} className="text-xl font-bold">{poolName(pool)}</h3>
-              <span className="text-sm text-muted-foreground">Blend {pool.version}, {poolStatus(pool.status).toLowerCase()}</span>
+              <span className="text-sm text-muted-foreground">{protocolLabel(pool)}, {poolStatus(pool.status).toLowerCase()}</span>
               <a href={explorer.mainnetContract(pool.id)} className="inline-flex items-center gap-1 text-sm underline decoration-border underline-offset-4 hover:decoration-foreground">
                 {short(pool.id)} <ExternalLink aria-hidden className="size-3.5" /><span className="sr-only">(opens Stellar Expert)</span>
               </a>
             </div>
+            {isTemplar(pool) && (
+              <p className="mb-3 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
+                This pool's oracle prices from off-chain feeds, so trades on the Stellar DEX can't move it and the
+                manipulation check doesn't apply. The safe size here is the liquidation limit only: how much
+                collateral the DEX's resting bids could absorb. Liquidators may have other ways to sell, such as
+                redeeming with the issuer, which MAPTLE doesn't measure.
+              </p>
+            )}
             <PoolTable pool={pool} all={all} />
           </section>
         ))}

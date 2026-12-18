@@ -16,13 +16,26 @@ export interface Pool {
   reserves: PoolReserve[];
 }
 
+/**
+ * A reserve's asset. Stellar Asset Contracts answer name() = "CODE:ISSUER" or "native"; a custom
+ * Soroban token (seen in Templar pools: deJAAA, earnUSDC) answers its own name, and is identified
+ * by its contract address with code = symbol().
+ */
+async function assetOf(chain: Chain, sac: string): Promise<ClassicAsset> {
+  const name = scValToNative((await chain.call(sac, 'name')).retval) as string;
+  try { return parseSacName(name); } catch {
+    const symbol = scValToNative((await chain.call(sac, 'symbol')).retval) as string;
+    return { code: symbol, issuer: null, soroban: true };
+  }
+}
+
 export async function readPool(chain: Chain, id: string): Promise<Pool> {
   const cfg = await chain.call(id, 'get_config');
   const list = scValToNative((await chain.call(id, 'get_reserve_list')).retval) as string[];
   const reserves: PoolReserve[] = [];
   for (const sac of list) {
     const r = decodeReserve(scValToNative((await chain.call(id, 'get_reserve', [addr(sac)])).retval));
-    const classic = parseSacName(scValToNative((await chain.call(sac, 'name')).retval) as string);
+    const classic = await assetOf(chain, sac);
     reserves.push({ ...r, classic });
   }
   return { id, ledger: cfg.ledger, config: decodePoolConfig(scValToNative(cfg.retval)), reserves };
@@ -38,7 +51,8 @@ export async function readPool(chain: Chain, id: string): Promise<Pool> {
 export interface DiscoverySources {
   factories: { id: string; version: string }[];
   backstops: { id: string; version: string }[];
-  seeds: { id: string; name: string; source: string }[];
+  /** A seed with a factory is checked against that factory only (Templar: one factory per pool). */
+  seeds: { id: string; name: string; source: string; factory?: string; version?: string }[];
 }
 
 export interface DiscoveredPool { id: string; version: string; factory: string; foundVia: string[] }
@@ -55,7 +69,9 @@ export async function discoverPools(chain: Chain, src: DiscoverySources): Promis
 
   const pools: DiscoveredPool[] = [];
   for (const [id, foundVia] of candidates) {
-    for (const f of src.factories) {
+    const seed = src.seeds.find(s => s.id === id && s.factory);
+    const factories = seed ? [{ id: seed.factory!, version: seed.version ?? 'unknown' }] : src.factories;
+    for (const f of factories) {
       if (scValToNative((await chain.call(f.id, 'is_pool', [addr(id)])).retval) === true) {
         pools.push({ id, version: f.version, factory: f.id, foundVia });
         break;

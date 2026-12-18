@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { replayChain, replayHorizon, type Recording } from '../src/source.ts';
+import { BLEND } from '../src/known.ts';  // the Dec 17 recording predates Templar coverage
 import { scanAll, toJson } from '../src/scanall.ts';
 import { formatReport, fromJson, usd } from '../src/report.ts';
 
 const rec: Recording = JSON.parse(readFileSync(new URL('../fixtures/mainnet-2026-12-17.json', import.meta.url), 'utf8'));
-const snap = await scanAll(replayChain(rec), replayHorizon(rec));
+const snap = await scanAll(replayChain(rec), replayHorizon(rec), { sources: [BLEND] });
 const text = formatReport(snap);
 
 test('money: dollars with separators, unbounded and missing values spelled out', () => {

@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { replayChain, replayHorizon, type Recording } from '../src/source.ts';
+import { BLEND } from '../src/known.ts';  // the Dec 17 recording predates Templar coverage
 import { scanAll, resultStatus, toJson, liveFindings, type ResultRow } from '../src/scanall.ts';
 
 const rec: Recording = JSON.parse(readFileSync(new URL('../fixtures/mainnet-2026-12-17.json', import.meta.url), 'utf8'));
-const snap = await scanAll(replayChain(rec), replayHorizon(rec));
+const snap = await scanAll(replayChain(rec), replayHorizon(rec), { sources: [BLEND] });
 
 const YB = 'CCCCIQSDILITHMM7PBSLVDT5MISSY7R26MNZXCX4H7J5JQ5FPIYOGYFS';
 const MAIN = 'CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO';
@@ -119,7 +120,7 @@ test('the scan is dated by the ledger close time from Horizon, not the local clo
   const withLedger: Recording = { ...rec, horizonGets: { ...rec.horizonGets,
     // illustrative Horizon response, added for this test
     [`/ledgers/${snap.ledger}`]: { url: 'test', body: { closed_at: '2026-12-17T08:25:00Z' } } } };
-  const s = await scanAll(replayChain(withLedger), replayHorizon(withLedger));
+  const s = await scanAll(replayChain(withLedger), replayHorizon(withLedger), { sources: [BLEND] });
   assert.equal(s.ledgerClosedAt, '2026-12-17T08:25:00Z');
   assert.equal(snap.ledgerClosedAt, undefined); // the old recording lacks it, and the scan still completes
 });

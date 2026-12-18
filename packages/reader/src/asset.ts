@@ -1,7 +1,12 @@
 // Classic Stellar assets, identified by code AND issuer. Never by code alone:
 // Horizon lists 13 different issuers using the code USDY (2026-12-17).
 
-export interface ClassicAsset { code: string; issuer: string | null }   // issuer null = XLM
+export interface ClassicAsset {
+  code: string;
+  issuer: string | null;   // null = XLM, or a custom Soroban token (then soroban is true)
+  /** A custom Soroban token, not a Stellar Asset Contract: it has no SDEX order book. code = its symbol(). */
+  soroban?: true;
+}
 
 /** A Stellar Asset Contract's name() is "CODE:ISSUER", or "native" for XLM. */
 export function parseSacName(name: string): ClassicAsset {
