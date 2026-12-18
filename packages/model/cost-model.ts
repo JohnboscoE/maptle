@@ -213,18 +213,27 @@ export interface Listing {
  *   EV = min(q·P·(k·f − 1), L·(1 − 1/(k·f)))
  * For each k, if even the liquidity-limited loss is below cost, any cap is safe
  * at that k; otherwise the cap must be ≤ cost / (P·(k·f − 1)).
- * Unbounded oracles: the attacker deposits a sliver at a huge k, so no supply cap
- * helps — only keeping pool liquidity under the cost to clear the asks does.
+ * Unbounded oracles: the attacker can deposit a sliver at a huge k, so no supply cap
+ * helps; only pool liquidity does. The pool is safe only if the attack fails at EVERY k:
+ *   L·(1 − 1/(k·f)) ≤ cost(k)  for each k where the cap doesn't already make it fail,
+ * so max safe liquidity = min over those k of cost(k) / (1 − 1/(k·f)). (Before Dec 18 this
+ * used only k = kMax, the cost to clear every ask, and called a book like AQUA's safe while
+ * score() found a profitable attack at k ≈ 2.6.)
  */
 export function manipulationLimit(r: ReserveRisk): { units: number; maxSafeLiquidity?: number } {
   const f = effectiveFactor(r);
   const kMax = maxMultiple(r);
   if (kMax * f <= 1) return { units: Infinity };
   if (r.guard.kind !== 'anchored') {
-    const clearAll = bookCost(r, kMax);
-    return clearAll >= r.availableLiquidity
-      ? { units: Infinity, maxSafeLiquidity: clearAll }
-      : { units: 0, maxSafeLiquidity: clearAll };
+    let maxSafe = Infinity;
+    for (const k of candidates(r, kMax)) {
+      if (k * f <= 1) continue;
+      const cost = bookCost(r, k);
+      // The supply cap bounds the loss at this k whatever the liquidity: no constraint from it.
+      if (r.supplyCapRemaining * r.fairPrice * (k * f - 1) <= cost) continue;
+      maxSafe = Math.min(maxSafe, cost / (1 - 1 / (k * f)));
+    }
+    return { units: r.availableLiquidity <= maxSafe ? Infinity : 0, maxSafeLiquidity: maxSafe };
   }
   let units = Infinity;
   for (const k of candidates(r, kMax)) {

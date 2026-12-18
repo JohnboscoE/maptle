@@ -154,7 +154,8 @@ test('L1 — raw feed: no safe listing; pool liquidity above ~$5 is drainable', 
   const l = safeListing({ ...A, bids: thinBids });
   assert.equal(l.safeUnits, 0);
   assert.equal(l.binding, 'manipulation');
-  assert.ok(Math.abs((l.maxSafeLiquidity ?? 0) - 5.2) < 1e-9);
+  // min over k of cost(k)/(1 − 1/(k·f)) is approached at the top of the search range (k = 10⁶): 5.2000061.
+  assert.ok(Math.abs((l.maxSafeLiquidity ?? 0) - 5.2) < 1e-4);
 });
 
 test('L2 — anchored at a safe 10%: manipulation never pays, thin bids cap the listing', () => {
@@ -212,4 +213,21 @@ test('L4 — c_factor 0: listing is not-collateral, not a liquidation-bound numb
   assert.equal(l.binding, 'not-collateral');
   assert.equal(l.manipulationUnits, Infinity);
   assert.equal(l.safeUnits, Infinity, 'deposits back no borrowing, so no amount is unsafe');
+});
+
+test('unbounded oracle: CRITICAL always means no safe listing (manipulation pays below the top of the book)', () => {
+  // ILLUSTRATIVE book shaped like AQUA in the Dec 17-18 scans: cheap to push to a few ×P, but a huge
+  // ask far above makes clearing the whole book expensive. The attack pays at moderate k, so the old
+  // rule ("safe while pool liquidity is under the cost to clear every ask") wrongly called it safe.
+  // The first ask (1.1) sits below 1/f = 1.17, so every profitable k costs its $100 premium.
+  const r = { ...A, fairPrice: 1, asks: [{ price: 1.1, amount: 1000 }, { price: 1e5, amount: 1e6 }],
+    bids: [{ price: 0.99, amount: 1e6 }], availableLiquidity: 10_000, supplyCapRemaining: 1e12, guard: { kind: 'none' as const } };
+  assert.equal(score(r).tier, 'CRITICAL');
+  const l = safeListing(r);
+  assert.equal(l.manipulationUnits, 0);
+  assert.equal(l.safeUnits, 0);
+  assert.equal(l.binding, 'manipulation');
+  // Safe only while liquidity ≤ min over k of cost(k) / (1 − 1/(k·f)): here the 1.1 ask's $100 premium,
+  // approached just below the far ask.
+  assert.ok(Math.abs((l.maxSafeLiquidity ?? 0) - 100) < 0.01, String(l.maxSafeLiquidity));
 });
