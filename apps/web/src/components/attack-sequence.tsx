@@ -35,8 +35,23 @@ function pickCase() {
     pair: `${today.collateral.code} → ${today.debt.code}`, collateral: today.collateral.code, debt: today.debt.code,
     pool: poolName(pool), cFactor: today.cFactor, scenario: today.scenario,
     cost: today.costUsd as number, taken: today.extractableUsd as number,
-    cap: anchored.safeAnchoredCap as number, safeAnchored: anchored.safeUsd,
+    cap: capPercent(anchored) ?? capPercent(today), safeAnchored: anchored.safeUsd,
   };
+}
+
+/**
+ * The deviation limit the table's anchored reading uses, in percent. The snapshot stores it only in
+ * the assumption lines: "HYPOTHETICAL: guard anchored to an independent price at ±10% …" or
+ * "wrapper max_dev 10% compares …". null when neither is found (then no number is shown).
+ */
+function capPercent(r: { assumptions: string[] }): number | null {
+  for (const re of [/guard anchored[^%]*?at\s*[±+]?\s*(\d+(?:\.\d+)?)\s*%/i, /wrapper max_dev\s+(\d+(?:\.\d+)?)\s*%/i]) {
+    for (const a of r.assumptions) {
+      const m = re.exec(a);
+      if (m) { const v = Number(m[1]); if (Number.isFinite(v) && v > 0) return v; }
+    }
+  }
+  return null;
 }
 
 // Illustrative ask ladder: amount per level and price above fair, rising.
@@ -53,9 +68,23 @@ export function AttackSequence() {
   const spent = useRef<HTMLSpanElement>(null);
   const taken = useRef<HTMLSpanElement>(null);
   const tl = useRef<gsap.core.Timeline | null>(null);
-  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const nextScene = useRef<gsap.core.Tween | null>(null);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const [reduced, setReduced] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  useEffect(() => () => { nextScene.current?.kill(); }, []);
 
-  const capY = c ? BASE_Y - (BASE_Y - GAUGE_TOP) * Math.min(0.35, c.cap) : BASE_Y;
+  const capText = c && c.cap != null ? `+${c.cap}%` : null;
+  const hyp = c?.scenario === 'what-if' ? ' (hypothetical)' : '';
+  // Drawing only: a missing cap is drawn at a nominal height and not labelled with a number.
+  const capY = BASE_Y - (BASE_Y - GAUGE_TOP) * Math.min(0.35, (c?.cap ?? 10) / 100);
   const captions: Record<Scene, string[]> = c ? {
     today: [
       `Buy every ${c.collateral} ask on the SDEX order book`,
@@ -64,9 +93,9 @@ export function AttackSequence() {
       `Spent ${money(c.cost)}, borrowed ${money(c.taken)}: critical`,
     ],
     anchored: [
-      `Same attack, with a guard anchored to an independent price (±${Math.round(c.cap * 100)}%)`,
-      'The oracle price stops at the cap, however many asks are bought',
-      `Nothing to borrow against: OK. The pool could list up to ${typeof c.safeAnchored === 'number' ? money(c.safeAnchored) : 'any amount'}`,
+      `Same attack, with a guard anchored to an independent price${capText ? ` (${capText} cap)` : ''}`,
+      `The oracle price stops at the anchor's limit${capText ? ` (${capText})` : ''}, however many asks are bought`,
+      `The attack gains nothing: OK. The pool could list up to ${typeof c.safeAnchored === 'number' ? money(c.safeAnchored) : 'any amount'}`,
     ],
   } : { today: [], anchored: [] };
 
@@ -85,7 +114,7 @@ export function AttackSequence() {
     t.set(q('.ask'), { fillOpacity: 1, strokeOpacity: 0 })
       .set(q('.marker'), { y: 0 }).set(q('.window'), { fillOpacity: 0.12 })
       .set(q('.borrow'), { scaleX: 0 }).set(q('.cap'), { opacity: scene === 'anchored' ? 1 : 0 })
-      .set(counters, { spent: 0, taken: 0 }).set(q('.verdict'), { opacity: 0 }).set(q('.borrow-empty'), { opacity: 0 })
+      .set(counters, { spent: 0, taken: 0 }).set(q('.verdict'), { opacity: 0 })
       .call(() => setStep(0));
 
     const climb = scene === 'today' ? GAUGE_TOP - BASE_Y : capY - BASE_Y;
@@ -102,98 +131,124 @@ export function AttackSequence() {
       t.to(q('.borrow'), { scaleX: 1, duration: 1.6, ease: 'power2.out' }, '>')
         .to(counters, { taken: c.taken, duration: 1.6, ease: 'power2.out' }, '<')
         .call(() => setStep(3), [], '>+0.2');
-    } else {
-      t.to(q('.borrow-empty'), { opacity: 1, duration: 0.4 }, '>');
     }
     t.to(q('.verdict'), { opacity: 1, duration: 0.4 }, '>');
 
     tl.current = t;
-    if (reduced) { t.progress(1); paint(); setStep(captions[scene].length - 1); } else t.play(0);
-  }, { dependencies: [scene, c?.cost], scope: root, revertOnUpdate: true });
+    if (reduced || pausedRef.current) { t.progress(1); paint(); setStep(captions[scene].length - 1); } else t.play(0);
+  }, { dependencies: [scene, c?.cost, reduced], scope: root, revertOnUpdate: true });
 
   // Play today's guard, then the anchored version, once on load.
   const [autoplayed, setAutoplayed] = useState(false);
   useEffect(() => {
     if (autoplayed || reduced || scene !== 'today' || !tl.current) return;
     const t = tl.current;
-    t.eventCallback('onComplete', () => { setAutoplayed(true); gsap.delayedCall(2.2, () => setScene('anchored')); });
+    t.eventCallback('onComplete', () => {
+      setAutoplayed(true);
+      nextScene.current = gsap.delayedCall(2.2, () => setScene('anchored'));
+      if (pausedRef.current) nextScene.current.pause();
+    });
     return () => { t.eventCallback('onComplete', null); };
   }, [autoplayed, reduced, scene]);
+
+  const choose = (s: Scene) => {
+    nextScene.current?.kill(); nextScene.current = null;   // a click cancels the pending auto-switch
+    setAutoplayed(true);
+    pausedRef.current = false; setPaused(false);
+    if (scene === s) tl.current?.play(0); else setScene(s);
+  };
+  const togglePause = () => {
+    const next = !pausedRef.current;
+    pausedRef.current = next; setPaused(next);
+    const t = tl.current;
+    if (next) { t?.pause(); nextScene.current?.pause(); }
+    else if (t && t.progress() >= 1) { if (nextScene.current) nextScene.current.resume(); }
+    else { t?.resume(); nextScene.current?.resume(); }
+  };
 
   if (!c) return null;
   const lines = captions[scene];
 
   return (
-    <div ref={root} className="w-full">
+    <div ref={root} className="w-full"
+      role="group" aria-label={`${c.pair} in ${c.pool}${hyp}: with today's guard, ${money(c.cost)} of order-book buying lets an attacker borrow ${money(c.taken)}; with an anchored guard${capText ? ` (${capText} cap)` : ''} the same buying gains nothing.`}>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Choose the oracle guard">
         {(['today', 'anchored'] as Scene[]).map(s => (
           <button
             key={s}
             type="button"
             aria-pressed={scene === s}
-            onClick={() => { setAutoplayed(true); if (scene === s) tl.current?.play(0); else setScene(s); }}
+            onClick={() => choose(s)}
             className="rounded-md border border-border px-3 py-1.5 text-sm font-medium aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
           >
             {s === 'today' ? "Today's guard" : 'With an anchored guard'}
           </button>
         ))}
+        {!reduced && (
+          <button type="button" aria-pressed={paused} onClick={togglePause}
+            className="ml-auto rounded-md border border-border px-3 py-1.5 text-sm font-medium">
+            {paused ? 'Play animation' : 'Pause animation'}
+          </button>
+        )}
       </div>
 
       <ol className="mt-4 min-h-[5.5rem] space-y-1 text-[0.9375rem] leading-snug" aria-label="What happens">
         {lines.map((l, i) => (
-          <li key={i} className={i <= step ? 'text-foreground' : 'text-muted-foreground/50'}>
+          <li key={i} aria-current={i === step ? 'step' : undefined}
+            className={`border-l-2 pl-2 ${i <= step ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground'}`}>
             {scene === 'today' && i < 3 ? `${i + 1}. ` : ''}{l}
           </li>
         ))}
       </ol>
 
-      <svg viewBox="0 0 720 340" className="mt-3 w-full" role="img"
-        aria-label={`${c.pair} in ${c.pool}: with today's guard, ${money(c.cost)} of order-book buying lets an attacker borrow ${money(c.taken)}; with an anchored guard the price is capped and nothing can be borrowed.`}>
-        {/* Order book */}
-        <text x="24" y="28" className="fill-foreground text-[13px] font-semibold">SDEX asks, {c.collateral}/{c.debt}</text>
-        <text x="24" y="44" className="fill-muted-foreground text-[11px]">shape illustrative</text>
+      <svg viewBox="0 0 720 340" className="mt-3 w-full" aria-hidden="true" focusable="false">
+        {/* Order book (shape illustrative) */}
         <line x1="20" x2="290" y1={BASE_Y} y2={BASE_Y} className="stroke-foreground" strokeWidth="1.5" />
-        <text x="24" y={BASE_Y + 18} className="fill-muted-foreground text-[11px]">fair price</text>
         {LEVELS.map((l, i) => (
           <rect key={i} className="ask fill-tier-critical stroke-tier-critical" x={30 + i * 19} y={BASE_Y - l.h} width={l.w} height={l.h} strokeWidth="1.2" />
         ))}
 
         {/* Oracle */}
-        <text x="340" y="28" className="fill-foreground text-[13px] font-semibold">Oracle price</text>
         <line x1="380" x2="380" y1={GAUGE_TOP} y2={BASE_Y} className="stroke-border" strokeWidth="6" strokeLinecap="round" />
         <g className="cap">
           <line x1="352" x2="408" y1={capY} y2={capY} className="stroke-tier-ok" strokeWidth="2" strokeDasharray="4 3" />
-          <text x="414" y={capY + 4} className="fill-tier-ok text-[11px] font-semibold">+{Math.round(c.cap * 100)}% cap</text>
         </g>
-        <text x="392" y={GAUGE_TOP + 4} className="fill-muted-foreground text-[11px]">no ceiling</text>
         <g className="marker">
           <circle cx="380" cy={BASE_Y} r="9" className="fill-foreground" />
         </g>
         {[0, 1].map(i => (
-          <g key={i}>
-            <rect className="window fill-foreground" x={336 + i * 48} y={BASE_Y + 14} width="40" height="18" rx="3" />
-            <text x={356 + i * 48} y={BASE_Y + 46} textAnchor="middle" className="fill-muted-foreground text-[10px]">window {i + 1}</text>
-          </g>
+          <rect key={i} className="window fill-foreground" x={336 + i * 48} y={BASE_Y + 14} width="40" height="18" rx="3" />
         ))}
 
         {/* Pool */}
-        <text x="490" y="28" className="fill-foreground text-[13px] font-semibold">{c.pool}</text>
-        <text x="490" y="44" className="fill-muted-foreground text-[11px]">{c.debt} it can lend</text>
         <rect x="490" y="150" width="210" height="36" rx="4" className="fill-none stroke-foreground" strokeWidth="1.5" />
         <rect className="borrow fill-tier-critical" x="490" y="150" width="210" height="36" rx="4" style={{ transformOrigin: '490px 168px' }} />
-        <text className="borrow-empty fill-tier-ok text-[12px] font-semibold" x="595" y="173" textAnchor="middle" opacity="0">nothing borrowed</text>
-        <text x="490" y="210" className="fill-muted-foreground text-[11px]">{money(c.taken)} available</text>
       </svg>
 
+      <div className="mt-2 grid gap-3 text-sm sm:grid-cols-3">
+        <p><span className="block font-semibold">SDEX asks, {c.collateral}/{c.debt}</span>
+          <span className="text-muted-foreground">Shape illustrative. Line = fair price.</span></p>
+        <p><span className="block font-semibold">Oracle price</span>
+          <span className="text-muted-foreground">Two windows (squares) record the price.{' '}
+            {scene === 'today' ? 'No ceiling on the level.' : capText ? `Dashed line: ${capText} cap.` : 'Dashed line: the anchored limit.'}</span></p>
+        <p><span className="block font-semibold">{c.pool}</span>
+          <span className="text-muted-foreground">
+            {scene === 'anchored' && step >= 2 ? `Borrowed through the attack: ${money(0)}. ` : ''}{money(c.taken)} of {c.debt} available.</span></p>
+      </div>
+
       <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:max-w-md">
-        <dt className="text-sm text-muted-foreground">Spent buying asks</dt>
-        <dt className="text-sm text-muted-foreground">Borrowed against it</dt>
-        <dd className="type-wide text-2xl font-bold"><span ref={spent}>{money(0)}</span></dd>
-        <dd className="type-wide text-2xl font-bold"><span ref={taken}>{money(0)}</span></dd>
+        <div>
+          <dt className="text-sm text-muted-foreground">Spent buying asks</dt>
+          <dd className="type-wide text-2xl font-bold"><span ref={spent}>{money(0)}</span></dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Borrowed against it</dt>
+          <dd className="type-wide text-2xl font-bold"><span ref={taken}>{money(0)}</span></dd>
+        </div>
       </dl>
 
       <p className="verdict mt-3 text-sm text-muted-foreground" style={{ opacity: 0 }}>
-        {c.pair} in {c.pool}, if listed at c {c.cFactor.toFixed(2)} (hypothetical). Figures from the attested scan of
+        {c.pair} in {c.pool}, {c.scenario === 'what-if' ? 'if listed' : 'listed'} at collateral factor {c.cFactor.toFixed(2)}{hyp}. Figures from the attested scan of
         mainnet ledger {snapshot.ledger.toLocaleString('en-US')}.
       </p>
     </div>
