@@ -65,7 +65,8 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 4. ~~Close Q7~~ — **done Dec 17.** Both deployed wrappers compare the latest Reflector price with the previous one (`VERIFIED_WRAPPERS` in `known.ts`); guard = `self`, `windows: 2`.
 5. ~~Testnet attestations~~ — **done Dec 17.** First tx `0d135a15…` (MAPTLE.md §10). Re-attest after each committed rescan.
 6. ~~Registry contract~~ — **done Dec 17** (decided early; MAPTLE.md §10). Re-publish after each attested rescan.
-6a. **Next:** UI polish on real data, README with the contract ID and transaction hashes.
+6a. ~~README~~ — **done Dec 18** (`README.md`: contract ID, every tx hash, how to run, limits). Live site: https://maptle.vercel.app (Vercel project `diatonomis-projects/maptle`; pushes to `main` redeploy it). Keep the README's numbers in step with the latest attested scan.
+6b. **Next:** UI polish from John's review of the live site.
 7. UI, then README and docs (put the transaction hashes in the README), then the fresh-clone test.
 8. Still-open questions that change numbers: Q6 (Reflector empty windows), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
 

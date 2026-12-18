@@ -444,9 +444,9 @@ State these in the README. A stated limit is more credible than one a judge find
 
 | Requirement | Plan | Status |
 |---|---|---|
-| Public repo with full source and clear README | GitHub, public from day 1 so commit history shows work done during the hackathon | ⬜ |
-| README: what it does, who it is for, how to run, what is mocked | This document, trimmed | 🟡 |
-| **Runs on Stellar, with contract IDs or transaction hashes** | Reads mainnet **and** publishes an on-chain artifact (see below) | ⬜ — **largest eligibility risk** |
+| Public repo with full source and clear README | GitHub, public from day 1 so commit history shows work done during the hackathon | ✅ https://github.com/JohnboscoE/maptle; `README.md` written Dec 18 |
+| README: what it does, who it is for, how to run, what is mocked | This document, trimmed | ✅ Dec 18 (`README.md`; live site https://maptle.vercel.app) |
+| **Runs on Stellar, with contract IDs or transaction hashes** | Reads mainnet **and** publishes an on-chain artifact (see below) | ✅ Registry contract and attestation on testnet, both in the README |
 | "How to run" section or `AGENTS.md`: setup, env vars (no secrets), one start command | `AGENTS.md` + README section; `npm start` | ⬜ |
 | Demo video | Optional; planned anyway (§19) | ⬜ |
 | Only hackathon-period work is scored | All code written from Dec 14; illustrative fixtures labelled | ✅ |
