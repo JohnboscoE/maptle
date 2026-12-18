@@ -4,7 +4,7 @@ Instructions for coding agents working on this repo. Read this first, then `MAPT
 
 ## What this project is
 
-MAPTLE reads Stellar mainnet lending pools (Blend v2.1, later Templar Precept) and live SDEX order books, and computes for each collateral reserve:
+MAPTLE reads Stellar mainnet lending pools (Blend V2/v2.1 and Templar Precept) and live SDEX order books, and computes for each collateral reserve:
 - the cost to manipulate its oracle price vs what the pool would lose,
 - how its oracle guard is anchored (none / previous window / independent price),
 - a **safe listing size** and whether the binding limit is manipulation (asks) or liquidation (bids).
@@ -24,7 +24,7 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 | `packages/reader` | Done Dec 17: `source.ts` (only I/O; live + record/replay), `pool.ts` (discovery, pool reads), `oracle.ts` (wrapper, Reflector), `orderbook.ts` + `book.ts` (full depth via `/offers`), `decode.ts`, `assess.ts` (model input, price source, pool status, provenance, assumptions), `scanall.ts` (every pool + disclosure gate), `report.ts`, `cli.ts` (`npm start`), `attest.ts` + `attest-cli.ts` (testnet attestations). All tests offline |
 | `snapshots/attested/`, `snapshots/attestations.json` | Each attested snapshot, byte for byte, and its testnet transaction. Never edit an attested file: `npm run verify` would fail |
 | `snapshots/latest.json` | Last clean live scan (offline fallback for judges). Written only when the disclosure gate is clear |
-| `packages/reader/fixtures/mainnet-2026-12-17.json` | Recorded mainnet snapshot (raw XDR + Horizon JSON). Re-record: `cd packages/reader && npm run record` |
+| `packages/reader/fixtures/mainnet-2026-12-17.json`, `mainnet-2026-12-18.json` | Recorded mainnet snapshots (raw XDR + Horizon JSON). The Dec 17 one predates Templar and RedStone: its tests pass `{ sources: [BLEND] }`. Re-record: `cd packages/reader && npm run record` |
 | `packages/registry` | Soroban risk registry (soroban-sdk 30). `npm run registry:test` (= `cargo test --lib`; plain `cargo test` hangs linking the DLL on windows-gnu). Building the wasm needs stellar-cli ≥ 30 (`npm run registry:build`; on Windows GNU install with `--no-default-features`). **Deployed Dec 17** on testnet: `CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4`, 71 records verified. Deploy/publish/verify: `npm run registry:deploy|publish|verify` (record in `snapshots/registry.json`) |
 | `apps/web` | Started Dec 17: React + Vite + Tailwind 4, shadcn structure (`src/components/ui`, `@` = `src`). Shows the latest attested snapshot. `npm run web`. Landing = `src/components/attack-sequence.tsx`: the attack MAPTLE prices, animated on the best-ratio critical USDC pair from the attested snapshot (book shape illustrative). Sidebar = `liquid-glass-expandable-sidebar.tsx`. `cymatic-particle-hero.tsx` (Slider Revolution embed) is kept but unused |
 
@@ -34,7 +34,7 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 
 - John develops on **Windows with WSL or Git Bash**. Prefer WSL for anything Node/Rust.
 - Node **≥ 22.6** (TypeScript type stripping). Check with `node --version`.
-- From the repo root: `npm install`, then `npm start` (live scan, ~40 s; `SNAPSHOT_ONLY=1` for offline) and `npm test` (135 tests, no network). After a clean scan: `npm run attest` (testnet, needs `ATTEST_SECRET` in `.env`; `npm run attest:keygen` makes one) and `npm run verify`.
+- From the repo root: `npm install`, then `npm start` (live scan, ~40 s; `SNAPSHOT_ONLY=1` for offline) and `npm test` (150 tests, no network). After a clean scan: `npm run attest` (testnet, needs `ATTEST_SECRET` in `.env`; `npm run attest:keygen` makes one) and `npm run verify`.
 - **The Windows clock on John's machine was ~3 h behind (Dec 17).** Never date anything from the local clock: use the ledger close time (`ledgerClosedAt`) or Horizon's time.
 - Reader tests replay `packages/reader/fixtures/`. Never call the network from a test: add data by re-recording (`npm run record` in `packages/reader`).
 - TypeScript runs by type stripping: use `import type` for types, `.ts` extensions in imports, no enums or parameter properties.
@@ -68,7 +68,7 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 6a. ~~README~~ — **done Dec 18** (`README.md`: contract ID, every tx hash, how to run, limits). Live site: https://maptle.vercel.app (Vercel project `diatonomis-projects/maptle`; pushes to `main` redeploy it). Keep the README's numbers in step with the latest attested scan.
 6b. **Next:** UI polish from John's review of the live site.
 7. UI, then README and docs (put the transaction hashes in the README), then the fresh-clone test.
-8. Still-open questions that change numbers: Q6 (Reflector empty windows), Q9 (liquidation auctions), Q10 (fair-price source), Q11 (Templar).
+8. ~~Q6, Q9, Q10, Q11~~ — **closed Dec 18** (Reflector build verified; Blend auction premium; RedStone fair price; Templar Precept pools). Still open: Q8 (DEX offers crossing AMM pools) and Q15 (does Reflector's price include AMM reserves).
 
 ## Hard rules
 

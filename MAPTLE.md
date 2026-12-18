@@ -58,7 +58,7 @@ MAPTLE reads live Stellar order books and lending-pool configurations and comput
 | Pool / reserve / oracle reader | ✅ `packages/reader`: pool config and reserves, oracle wrapper config, Reflector prices. 50 tests against a recorded mainnet snapshot |
 | Order book reader (asks + bids) | ✅ `packages/reader` (`decodeOrderBook`): drops zero-price dust, converts bids to units |
 | End-to-end scoring | ✅ `npm start` scans every discovered pool (142 results, ~40 s), prints a report and writes `snapshots/latest.json`. Full-depth books via `/offers` paging. Disclosure gate blocks the snapshot on any live CRITICAL/HIGH |
-| On-chain artifact (attestation or registry contract) | ✅ Floor shipped Dec 17: `npm run attest` publishes a testnet attestation of the snapshot; `npm run verify` checks it. First: tx `0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a` (snapshot of mainnet ledger 66,041,085). ✅ Registry contract deployed Dec 17: `CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4` on testnet, 71 records of that snapshot, all verified (`npm run registry:verify`) |
+| On-chain artifact (attestation or registry contract) | ✅ Floor shipped Dec 17: `npm run attest` publishes a testnet attestation of the snapshot; `npm run verify` checks it. First: tx `0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a` (snapshot of mainnet ledger 66,041,085). Latest (Dec 18, 8 pools incl. Templar): tx `45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc` (ledger 66,064,738), 73 registry records. ✅ Registry contract deployed Dec 17: `CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4` on testnet, 71 records of that snapshot, all verified (`npm run registry:verify`) |
 | Web UI | ⬜ Not started |
 | Real (non-illustrative) numbers | ✅ One reserve scored end to end from live data (`scripts/e2e-one-reserve.ts`, §8) |
 
@@ -110,7 +110,7 @@ Every number is traceable to its inputs: the contract ID read, the Horizon URL f
 
 - **Blend V2 and v2.1** pools on mainnet (primary). Both share the same pool read interface (verified Dec 17). Blend has three deployments; the February incident pool is a **V2** pool, so covering v2.1 alone would miss it.
 - **Blend V1** pools use an older interface (`get_config` is missing). Out of scope unless time allows.
-- **Templar Precept** pools — Templar's Stellar lending markets are a fork of Blend v2, so the same reader should apply. *Unverified until its factory address and interface are checked.*
+- **Templar Precept** pools (covered Dec 18, Q11): a fork of Blend v2 with one factory per pool. The 5 active pools in Templar's deployment registry are read, each confirmed by its own factory. Their oracles price from off-chain feeds, so their rows get the liquidation limit only. USPC / USDC is the first live RWA collateral MAPTLE has found (c_factor 0.9); its SDEX book had no bids on Dec 18.
 
 ### Current state of RWA collateral on Blend (read Dec 17)
 
@@ -155,7 +155,7 @@ A stateless, read-only pipeline. Clone, install, run against mainnet, see real n
 
 ```
 ┌─ 1. DISCOVERY ───────────────────────────────────────────────┐
-│ Blend V2 + v2.1 (+ Templar Precept, TBC). Per probe Q2:      │
+│ Blend V2 + v2.1 + Templar Precept (Q11). Per probe Q2:       │
 │   backstop persistent key "RZ" → reward-zone pools (on-chain)│
 │   + blend-utils mainnet.contracts.json (stated seed list)    │
 │   + factory.is_pool(id) to verify any pool from elsewhere    │
@@ -196,7 +196,7 @@ A stateless, read-only pipeline. Clone, install, run against mainnet, see real n
 | Stellar RPC (`getLedgerEntries`, `getContractData`, `simulateTransaction`, `getHealth`) | Pool and reserve state | SDF does not run a public **mainnet** RPC. Keyless and working on Dec 17: `https://mainnet.sorobanrpc.com`, `https://soroban-rpc.mainnet.stellar.gateway.fm`. Retention 120,960 ledgers (~7 days). |
 | Horizon (`/order_book`, `/trades`, `/assets`) | Depth, trade history, asset issuers | Public SDF Horizon, keyless. Order book capped at 200 levels per side. **Cannot** list a contract's operations (`/accounts/C…/operations` returns 400). |
 | Reflector (SEP-40) | Oracle being assessed | VWAP from SDEX trades, 300-second windows. |
-| RedStone (SEP-40) | Independent fair-price reference | Covers USTRY, CETES, TESOURO and other RWAs on Stellar. |
+| RedStone (SEP-40) | Fair-price reference (Q10) | `CBMGLK…`; USTRY and CETES sourced only from the Etherfuse API. Not every asset has a feed (no AQUA, USDGLO, USPC) |
 | `blend-utils/mainnet.contracts.json` | Seed list of Blend contracts and named pools | Published by Blend on GitHub. A stated seed list, not a full enumeration. |
 | ~~Stellar Expert API~~ | — | Returns HTTP 402 Payment Required as of Dec 17. Not used. |
 
@@ -244,7 +244,10 @@ A stateless, read-only pipeline. Clone, install, run against mainnet, see real n
 | CETES | same issuer, SAC `CAL6ER2TI6CTRAY6BFXWNWA7WTYXUXTQCHUBCIBU5O6KM3HJFG6Z6VXV` | Chain: as above |
 | USDC | issuer `GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN`, SAC `CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75` | Chain: as above |
 
-**Templar Precept factory:** not yet found (Q11).
+| RedStone SEP-40 | `CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF` | RedStone monorepo deployments file; read on chain Dec 18 (decimals 8, resolution 43200) |
+| USPC | issuer `GARSY67GO23LDNMWLB5CWW7E6AGHGPU5TCDZF4EYO5UMBV4V4R5FRBO2`, SAC `CCIMELDVXPSNVYLMZB3YA7X52IIETA63PLHBVQJGQW3WSGEKHUC3EAPC` | Chain: SAC `name()` of a Templar reserve |
+
+**Templar Precept** (Q11): pool, factory and adapter IDs for the 5 pools are in `packages/reader/src/known.ts` (`TEMPLAR`), from `Templar-Protocol/precept` `registry/mainnet.jsonl` @f04c8654, each checked on chain.
 
 ---
 
@@ -311,7 +314,7 @@ Valid only for a cap anchored to an **independent** price.
 **Manipulation limit (units):**
 
 - Anchored guard: `min over k ≤ k_max of CoM(k) / (P·(k·f − 1))`, skipping any `k` where even the liquidity-limited loss `L·(1 − 1/(k·f))` is below `CoM(k)`.
-- No guard or self-referential guard: no supply cap helps (an attacker deposits a sliver at a huge `k`). The only safe lever is pool liquidity: **max safe liquidity = cost to clear every honest ask.**
+- No guard or self-referential guard: no supply cap helps (an attacker deposits a sliver at a huge `k`). The only safe lever is pool liquidity, and the attack must fail at every `k`: **max safe liquidity = min over k of CoM(k) / (1 − 1/(k·f))**, skipping any `k` where the supply cap alone keeps the loss below `CoM(k)`. (Until Dec 18 this was the cost to clear every ask, i.e. only `k = k_max`; see §8.)
 
 **Liquidation limit (units):** sell seized collateral into bids from the top down. At the liquidation threshold, debt ≈ value × `f`, so the average sale price must stay ≥ `P·f`. Bids above that floor build a surplus that bids below it can draw down, but only up to Blend's auction price `P/premium`, with `premium = 1 + (1 − f)/2`: above it the liquidator keeps the difference, not the pool (Q9).
 
@@ -386,6 +389,7 @@ After the fixes, a live scan (ledger 66,035,356) gives **no live CRITICAL or HIG
 
 1. **Dust ask downgraded CRITICAL to HIGH.** The live book has an ask at the maximum price (2,147,483,647 USDC for 0.0000004 USTRY). The old rule required the best `k` to be above every ask, so this one dust order turned CRITICAL into HIGH. Fixed: any profitable point under a non-anchored guard is CRITICAL.
 2. **`c_factor` 0 produced "+Infinity%" and an "unbounded" listing.** Fixed: `Score.notCollateral`, a guard note saying the reserve is not collateral, and `Listing.binding = 'not-collateral'`.
+3. **(Found Dec 18) CRITICAL with a positive safe listing.** AQUA's what-if row scored CRITICAL (the attack pays at k ≈ 2.6) yet showed a $14,125 safe listing, because max safe liquidity used only the cost to clear every ask, and AQUA's book has a huge ask far above. Fixed with the min-over-k rule in §7; invariant test: every CRITICAL row under an uncapped guard has a $0 safe listing.
 
 Also seen in the live book: a resting ask at exactly **$106.7372828**, the February attack price, for 1.17 USTRY. Bids include dust at price 0.0000000; the reader must drop zero-price levels before converting quote amounts to units.
 
@@ -393,18 +397,13 @@ Also seen in the live book: a resting ask at exactly **$106.7372828**, the Febru
 
 - Reflector is SEP-40, VWAP from SDEX trades, 300-second windows. (Resolution 300 is confirmed on chain; the VWAP method is from docs.)
 - At the time of the incident, Blend's oracle wrapper compared each price to the preceding window.
-- Templar Precept is a fork of Blend v2.
-- RedStone publishes SEP-40 feeds for USTRY, CETES and TESOURO on Stellar.
 
 ### ❓ Unverified — still open (see §12)
 
-- Whether Reflector repeats the last price in a window with no trades.
 - What `max_dev` compares against in the **current** wrapper versions (wasm `8cf43882…` on YieldBloxV2, `41df0489…` on the v2.1 pool). Its value is read from chain; its comparison target is not.
 - Pools outside the reward zones and the `blend-utils` list.
 - Whether DEX offers cross liquidity pools (CAP-38), which decides whether AMM reserves count as defence.
-- How Blend liquidation auctions work, which affects the liquidation floor.
-- The fair-price source for each asset.
-- Templar Precept factory address and interface.
+- Whether Reflector's price includes AMM pool reserves (Q15).
 
 ### ❌ Fails or ruled out
 
@@ -521,15 +520,16 @@ Run Dec 17 against mainnet (ledgers ~66,034,760 to ~66,034,930).
 | Q3 | Pool read function names; factor semantics and decimals | ✅ `get_config`, `get_reserve_list`, `get_reserve`, `get_admin`. Factors 7-decimal, rates 12-decimal (details in §8). Simulation needs no funded account | Reader design settled |
 | Q4 | Order book depth for a thin RWA pair | ✅ USTRY/USDC: ~$271k asks, ~$259k bids, spread ~0.05%. CETES/USDC ~$172k asks / ~$263k bids; TESOURO/USDC ~$50k / ~$53k. XLM pairs far thinner (USTRY/XLM ~3,277 XLM of asks) | RWA/USDC markets are no longer dead; model gives non-trivial numbers |
 | Q5 | Does Horizon still serve Feb 2026 USTRY trades? | ✅ Yes, from 2025-11-06. The $106.7373 attack trade at 2026-02-22T00:10:21Z is there | The replay demo uses real data |
-| Q6 | Does Reflector repeat the last price in an empty window? | ⬜ Open | `emptyWindowsRepeat` |
+| Q6 | Does Reflector repeat the last price in an empty window? | ✅ Closed Dec 18. No. Reflector `CALI2B…` runs wasm `25fc3060…1439` = `reflector-network/reflector-contract` v7.1.0 (pulse): a round with no price stores nothing, so the 2-window average needs the manipulated price in 2 rounds. On Feb 22 the off-chain node repeated prices; that was removed in `reflector-node` 46be219 (2026-02-24). Keyed on the wasm hash (`VERIFIED_REFLECTOR` in `known.ts`): an unknown build keeps the cheaper assumption | `emptyWindowsRepeat` = false |
 | Q7 | Did Blend's oracle wrapper change after Feb 22? What does `max_dev` compare against? | ✅ Closed from source. Both deployed wrappers are verified builds: wasm `8cf43882…` = `yieldblox/oracle-aggregator` v2.0.0 (YieldBloxV2), wasm `41df0489…` = `blend-capital/oracle-aggregator` v2.0.0 (v2.1 pool, FixedV2). The release wasm's sha256 equals the on-chain hash, `contractmeta` `source_repo` agrees, and neither exports an upgrade function, so the code has not changed. Both compare the latest Reflector price with the **previous** one (YieldBlox: `prices(asset, 4)`, first vs second; Blend: previous available round). The guard is self-referential: a manipulated price must hold for **2 consecutive windows**. YieldBloxV2 still has `max_dev` 10 for USTRY and CETES | Guard = `self`, `windows: 2` for known builds; an unknown wasm is labelled unverified. The anchored guard is shown only as a hypothetical fix |
 | Q8 | Do DEX offers cross liquidity pools (CAP-38)? | ⬜ Open | Whether AMM depth counts |
 | Q9 | How do Blend liquidation auctions price collateral? | ✅ Closed Dec 18 from source. Both pools run pool wasm `a41fc53d…`, the `blend-contracts-v2` v2.0.0 release (commit `c19abee`), so V2 and v2.1 auctions are identical. An auction is allowed once liabilities/l exceed collateral·c (`user_liquidation_auction.rs:49-52`). The lot is worth premium × the debt at the oracle price, premium = 1 + (1 − c·l)/2 (`:107-125`). Dutch schedule (`auction.rs:209-226`): the lot grows 0.5% per block to block 200, then the bid falls 0.5% per block to 0 at block 400. Bad debt goes to the backstop, then to lenders. Liquidations still work in an On-Ice pool | `liquidationLimit` caps each bid's contribution at `P/premium`: the surplus above it is the liquidator's. CETES→USDC anchored what-if: about −6.5% (estimate on the Dec 18 book; exact figure in the next attested scan) |
-| Q10 | Fair-price source per asset | 🟡 Reflector `lastprice` works as a stand-in (USTRY $1.0817). RedStone or NAV not yet read | `P` |
-| Q11 | Templar Precept factory address and interface | ⬜ Open | Second protocol |
+| Q10 | Fair-price source per asset | ✅ Closed Dec 18. RedStone SEP-40 `CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF` (ID from RedStone's monorepo deployments file; read on chain: decimals 8, resolution 43200, base USD). Used when under resolution + 1 h old (against ledger close time), converted to USDC with RedStone's USDC price. USTRY and CETES feeds come only from the Etherfuse API: independent of SDEX, not of the issuer. No feed (AQUA, USDGLO, USPC): falls back to the pool's own oracle, stated on the row. Build not source-verified; contract upgradable | `P` |
+| Q11 | Templar Precept factory address and interface | ✅ Closed Dec 18. Blend v2 fork (pool wasm `acf7a128…`), one factory per pool, empty reward zone; pools from `Templar-Protocol/precept` `registry/mainnet.jsonl` @f04c8654, each confirmed by its own factory's `is_pool` (Blend's factory says false). Oracle adapter (wasm `c5e1f210…`) → runtime `get_proxy` lists off-chain sources (Pyth Lazer, RedStone, a Chainlink adapter); none price from SDEX | Second protocol, liquidation limit only |
 | Q12 | Do any Blend pools list RWAs as live collateral? *(new)* | ❌ None found. YieldBloxV2 has USTRY and CETES at `c_factor` 0 | Output is a what-if listing calculator (§3) |
 | Q13 | What do pool status codes mean? *(new)* | ✅ Blend source `pool/src/pool/status.rs`: 0 Admin Active, 1 Active, 2 Admin On-Ice, 3 On-Ice, 4 Admin Frozen, 5 Frozen, 6 Setup. `pool.rs` `require_action_allowed`: **any status above 1 disables borrowing** | YieldBloxV2 and FixedV2 (status 3) lend nothing today |
 | Q14 | Which pools' oracles price from SDEX? *(new)* | ✅ Only YieldBloxV2's wrapper (`Stellar` assets over Reflector `CALI2B…`). The v2.1 pool and FixedV2 use Reflector's **external** feed (`Other` symbols over `CAFJZQ…`), which SDEX trades don't move | Manipulation model applies to YieldBloxV2 only; others get the liquidation limit only |
+| Q15 | Does Reflector's SDEX price include AMM pool reserves? *(new, Dec 18)* | ⬜ Open. Reflector's USTRY price matches the ratio of the Aqua USTRY/USDC pool, not only order-book trades. If AMM reserves feed the price, an attacker can move it through the pool (constant-product cost), and the order-book cost alone may misstate the attack | Manipulation cost for SDEX-priced assets |
 
 ---
 
@@ -558,7 +558,7 @@ maptle/
 npm install
 npm start                    # live mainnet scan (~40 s) → report → snapshots/latest.json
 SNAPSHOT_ONLY=1 npm start    # report from the bundled snapshot, no network
-npm test                     # 135 tests, offline (recorded mainnet and testnet fixtures)
+npm test                     # 150 tests, offline (recorded mainnet and testnet fixtures)
 cd packages/reader && npm run record   # re-record the fixture from mainnet
 ```
 

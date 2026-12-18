@@ -2,11 +2,11 @@
 
 **How much collateral can a Stellar lending pool safely accept?**
 
-MAPTLE reads Blend lending pools on Stellar mainnet, the oracles that price them and the order books behind those oracles. For each collateral it works out what it would cost to push the oracle price up, what a borrower could take from the pool if they did, and the largest listing the market can safely back.
+MAPTLE reads Blend and Templar Precept lending pools on Stellar mainnet, the oracles that price them and the order books behind those oracles. For each collateral it works out what it would cost to push the oracle price up, what a borrower could take from the pool if they did, and the largest listing the market can safely back.
 
 - **Live site:** https://maptle.vercel.app (shows the latest attested scan)
 - **Registry contract (testnet):** [`CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4`](https://stellar.expert/explorer/testnet/contract/CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4)
-- **Attestation (testnet):** tx [`0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a`](https://stellar.expert/explorer/testnet/tx/0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a)
+- **Attestation (testnet):** tx [`45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc`](https://stellar.expert/explorer/testnet/tx/45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc) (latest scan)
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit) (Dec 2026).
 
@@ -46,19 +46,30 @@ Every result carries the mainnet ledger it was read at, the contracts and Horizo
 
 ## What the latest scan found
 
-The scan of **mainnet ledger 66,041,085** (closed 2026-12-17 08:39 UTC) covers three Blend pools: the v2.1 reward-zone pool, `YieldBloxV2` (the February pool) and `FixedV2`. It produced 142 results.
+The scan of **mainnet ledger 66,064,738** (closed 2026-12-18 17:30 UTC) covers eight pools and produced 146 results:
 
-- **No live configuration scores CRITICAL or HIGH.** No pool found accepts a real-world asset as collateral today: `YieldBloxV2` still lists USTRY and CETES, but with a collateral factor of 0, and it and `FixedV2` are On-Ice, which disables borrowing.
-- So the main output is a **what-if**: if a pool listed this asset at a collateral factor of 0.9 and re-enabled borrowing, how much could it safely accept? These rows are hypothetical and labelled as such everywhere.
+- three Blend pools: the v2.1 reward-zone pool, `YieldBloxV2` (the February pool) and `FixedV2`;
+- the five active pools in [Templar Precept's deployment registry](https://github.com/Templar-Protocol/precept), each confirmed by its own factory.
+
+**No live configuration scores CRITICAL or HIGH.**
+
+- No Blend pool accepts a real-world asset as collateral today: `YieldBloxV2` still lists USTRY and CETES, but with a collateral factor of 0, and it and `FixedV2` are On-Ice, which disables borrowing.
+- So the main output for those assets is a **what-if**: if a pool listed this asset at a collateral factor of 0.9 and re-enabled borrowing, how much could it safely accept? These rows are hypothetical and labelled as such everywhere.
 
 For example, CETES as collateral against USDC in `YieldBloxV2`, as a what-if:
 
 | Guard | Tier | Result |
 |---|---|---|
-| Today's guard: 10%, compared with the previous price | CRITICAL | About **$754** of manipulation takes all **$14,806** of lendable USDC. Safe listing: **$0** |
-| The same 10%, anchored to an independent price (hypothetical fix) | OK | Safe listing: about **$308,749**, limited by the bids, not by manipulation |
+| Today's guard: 10%, compared with the previous price | CRITICAL | About **$269** of manipulation takes all **$14,806** of lendable USDC. Safe listing: **$0** |
+| The same 10%, anchored to an independent price (hypothetical fix) | OK | Safe listing: about **$282,175**, limited by the bids, not by manipulation |
 
-The second row is the finding behind MAPTLE: with a sound guard the limit becomes market depth. A perfect oracle still can't make a thin market back a large listing.
+The second row is the finding behind MAPTLE: with a sound guard the limit becomes market depth. A perfect oracle still can't make a thin market back a large listing. The first number moves with the order book: on Dec 17 the same attack cost about $754.
+
+### A live real-world asset: USPC on Templar
+
+Templar's USPC / USDC pool accepts USPC as collateral at a collateral factor of 0.9 today. Its oracle prices USPC from a single off-chain source (a Chainlink adapter, `CDMDXJ…`), so DEX trades can't move it and MAPTLE doesn't score it for manipulation (tier n/a). RedStone has no USPC price, so MAPTLE has no independent price to check that feed against.
+
+What MAPTLE can measure is the other limit: when a USPC loan goes bad, can a liquidator sell the seized USPC? On the Stellar DEX, no. At this ledger the USPC / USDC order book has no bids at all, so the liquidation limit from DEX depth is **$0**. Liquidators may have other exits (redeeming with the issuer, other venues), which MAPTLE doesn't see. This is a measurement of DEX depth, not a finding of a vulnerability.
 
 One caveat on the "anchored" reading: it keeps each asset's own `max_dev`. Where the oracle has no deviation check at all (XLM and AQUA in `YieldBloxV2`), there is nothing to anchor: the pool would first need to add a check. The web page shows those rows as "No check to anchor"; the registry stores the same reading under both guards.
 
@@ -73,10 +84,11 @@ Each scan is published on Stellar testnet twice:
 |---|---|
 | Registry contract | [`CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4`](https://stellar.expert/explorer/testnet/contract/CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4) |
 | Registry wasm hash | `a58305a09e3cf0b3085f98894d52126c283da33f25052e3989631dff365e300c` (copy in [`packages/registry/deployed/`](packages/registry/deployed)) |
-| Attestation of the scan | [`0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a`](https://stellar.expert/explorer/testnet/tx/0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a) |
-| Scan file and its SHA-256 | [`snapshots/attested/66041085.json`](snapshots/attested/66041085.json), `635d2c5cc7aeb0a18e7593117833b080f544ee22fdfb6118a01bc7fd95cac3fd` |
+| Attestation of the latest scan | [`45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc`](https://stellar.expert/explorer/testnet/tx/45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc) |
+| Scan file and its SHA-256 | [`snapshots/attested/66064738.json`](snapshots/attested/66064738.json), `6edb4c3a701d7f6747ad4225c0d5e532dba0616261364380d07019c5eb0f6f3e` |
 | Registry upload and creation | [`a884d0bc…`](https://stellar.expert/explorer/testnet/tx/a884d0bc568dee9d07fbca6c80e9d377569b89f64f359e1a28fef2d638e0a3b3), [`81b18d3a…`](https://stellar.expert/explorer/testnet/tx/81b18d3ae400469867fd7987c0735f327c70f5ff6adcaf84d4c304c42776012e) |
-| Registry publication (71 records) | [`2cbf7b4e…`](https://stellar.expert/explorer/testnet/tx/2cbf7b4e6291dfc4f1060fdbad761aa075d858f0370459db4afd76cd1d78ab73), [`0df9386f…`](https://stellar.expert/explorer/testnet/tx/0df9386f01796c0d4aa587d0207fa01de671ce2dc61b3c4cc7f9e97858ce3f87), [`62ac8e3c…`](https://stellar.expert/explorer/testnet/tx/62ac8e3c48813c4d778bbd4a1fb8a760c9f6fd1ab2a050c51a66b582a79acc29), [`0c8da919…`](https://stellar.expert/explorer/testnet/tx/0c8da919838f714afd1b974f8072851a8033bf1a3eb7707c3a276d1f156c46c4) |
+| Registry publication of the latest scan (73 records) | [`c043b516…`](https://stellar.expert/explorer/testnet/tx/c043b51664cb40f23306d1d2122dbfdb602a6c4a8f6419448a01699143e70363), [`c13471da…`](https://stellar.expert/explorer/testnet/tx/c13471da38e4924c41793a84982570e6f3d928d01d60843c8b35bf1fd9c778cf), [`6e816d07…`](https://stellar.expert/explorer/testnet/tx/6e816d07f953663144f0c4f680ffe2c869206fbe8aafa887cee2a0093cc91d30), [`cfe264f4…`](https://stellar.expert/explorer/testnet/tx/cfe264f48c82fa8566612b321082183aeda29ac461d3f56923d4e40f2523c7a2) |
+| Earlier scan (ledger 66,041,085, Dec 17) | attestation [`0d135a15…`](https://stellar.expert/explorer/testnet/tx/0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a); file [`snapshots/attested/66041085.json`](snapshots/attested/66041085.json) |
 
 Every transaction is also recorded in [`snapshots/attestations.json`](snapshots/attestations.json) and [`snapshots/registry.json`](snapshots/registry.json). Testnet is reset from time to time; the scan files and hashes stay in this repository, and a reset only means publishing again.
 
@@ -99,9 +111,9 @@ npm start
 |---|---|
 | `npm start` | Live mainnet scan and report |
 | `SNAPSHOT_ONLY=1 npm start` | Report from the bundled scan, no network, nothing written. In PowerShell: `$env:SNAPSHOT_ONLY=1; npm start` |
-| `npm test` | 135 tests, offline: they replay recorded mainnet and testnet responses |
+| `npm test` | 150 tests, offline: they replay recorded mainnet and testnet responses |
 | `npm run verify` | Check the attested scan against its testnet transaction |
-| `npm run registry:verify` | Check every registry record against the scan file (about a minute: it reads 71 records from testnet) |
+| `npm run registry:verify` | Check every registry record against the scan file (about a minute: it reads 73 records from testnet) |
 | `npm run web` | The web page, locally |
 | `npm run web:build` | Build the web page into `apps/web/dist` (what Vercel runs) |
 | `npm run registry:test` | The contract's tests (needs Rust) |
@@ -143,14 +155,17 @@ AGENTS.md            notes for coding agents working on this repo
 
 ## Known limits
 
-- **Fair price is an input.** It's Reflector's latest price, not issuer NAV or an independent feed (open question Q10). Every result names its source.
+- **Fair price** comes from RedStone's Stellar feed where it has a fresh price (under 13 hours old). RedStone's only source for USTRY and CETES is the issuer's own price API, so for those it's independent of the DEX but not of the issuer. Where RedStone has no price (AQUA, for one), MAPTLE falls back to the pool's own oracle and says so on the row: that fallback isn't an independent check.
 - **Fees are ignored**, which understates the cost of an attack. MAPTLE errs towards flagging too much.
 - **Liquidation follows Blend's auction terms** (the floor `P·c·l` and the liquidator's premium), read from the deployed contract's source. Not modelled: the price moving during an auction, and several collaterals at once.
-- **Empty oracle windows** are assumed to repeat the last price; not yet verified (Q6).
+- **Empty oracle windows** don't repeat the last price in the deployed Reflector build (v7.1.0, checked by wasm hash), so a manipulated price has to appear in two rounds. An unrecognised build falls back to the cheaper assumption.
+- **Reflector also reads AMM pools.** Its price for some assets moves with AMM pool reserves, not only with DEX trades. MAPTLE models the order book only, so for those assets the cost of manipulation may be overstated or understated (open question Q15).
 - **One collateral and one borrowed asset** per calculation. Cross-collateral positions aren't modelled.
 - **Order books change.** Each result is a snapshot at its ledger.
 - **AMM liquidity** isn't counted as defence until DEX-pool crossing is verified (Q8).
-- **Coverage:** pools in Blend's reward zones and Blend's published pool list, each verified on chain with the factory's `is_pool`. Blend's factory keeps no list of pools, so this isn't every pool on Stellar. Blend V1 and Templar Precept aren't covered yet.
+- **Coverage:** Blend pools in Blend's reward zones and published pool list, and Templar Precept pools in Templar's deployment registry, each verified on chain with its factory's `is_pool`. Neither protocol's factory keeps a list of pools, so this isn't every pool on Stellar. Blend V1 isn't covered.
+- **Custom Soroban tokens** (earnUSDC, deJAAA on Templar) have no DEX order book, so neither limit is measured; they're listed as skipped with that reason.
+- **Off-chain-priced collateral** (USPC, and XLM in the Templar pool) gets the liquidation limit only.
 
 ## Responsible disclosure
 
