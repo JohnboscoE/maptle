@@ -84,7 +84,7 @@ The mainnet pools, oracles and assets MAPTLE reads, with where each ID came from
 
 ## How to run
 
-Needs Node 22.6 or later. Works on Linux, macOS, WSL and Git Bash.
+Needs Node 22.6 or later and a POSIX shell (Linux, macOS, WSL or Git Bash). Tested from a fresh clone in Git Bash on Windows.
 
 ```bash
 git clone https://github.com/JohnboscoE/maptle.git
@@ -93,16 +93,17 @@ npm install
 npm start
 ```
 
-`npm start` scans mainnet (about 40 seconds), prints a report and writes `snapshots/latest.json`. If the network fails it falls back to the bundled scan and says so.
+`npm install` takes one to three minutes: it also installs the web page's build tools. `npm start` then scans mainnet (about 40 seconds), prints a report and overwrites `snapshots/latest.json` with the new scan, so `git status` shows that file changed. If the network fails it falls back to the bundled scan and says so.
 
 | Command | What it does |
 |---|---|
 | `npm start` | Live mainnet scan and report |
-| `SNAPSHOT_ONLY=1 npm start` | Report from the bundled scan, no network |
-| `npm test` | 132 tests, offline: they replay recorded mainnet and testnet responses |
+| `SNAPSHOT_ONLY=1 npm start` | Report from the bundled scan, no network, nothing written. In PowerShell: `$env:SNAPSHOT_ONLY=1; npm start` |
+| `npm test` | 135 tests, offline: they replay recorded mainnet and testnet responses |
 | `npm run verify` | Check the attested scan against its testnet transaction |
-| `npm run registry:verify` | Check every registry record against the scan file |
+| `npm run registry:verify` | Check every registry record against the scan file (about a minute: it reads 71 records from testnet) |
 | `npm run web` | The web page, locally |
+| `npm run web:build` | Build the web page into `apps/web/dist` (what Vercel runs) |
 | `npm run registry:test` | The contract's tests (needs Rust) |
 
 No account, key or API key is needed for any of these: mainnet reads go through public endpoints, and verifying reads testnet.
