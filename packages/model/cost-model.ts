@@ -237,20 +237,31 @@ export function manipulationLimit(r: ReserveRisk): { units: number; maxSafeLiqui
 }
 
 /**
+ * Blend's liquidation premium (est_incentive): at block 200 of an auction the liquidator receives
+ * collateral worth premium × the debt it repays, at the oracle price. Single collateral and debt
+ * asset. Source: blend-contracts-v2 v2.0.0 (commit c19abee, the pool wasm deployed on V2 and v2.1),
+ * pool/src/auctions/user_liquidation_auction.rs:107-125; avg_lf there is 1/l, so cf/avg_lf = c·l.
+ */
+export const liquidationPremium = (r: ReserveRisk) => 1 + (1 - effectiveFactor(r)) / 2;
+
+/**
  * Most collateral units liquidators could sell into resting bids while still
- * recovering the debt they repay. At the liquidation threshold debt ≈ value × f,
- * so the average sale price must stay ≥ P·f. Bids above P·f build a surplus that
- * bids below it can draw down.
+ * recovering the debt they repay. At the liquidation threshold debt ≈ value × f
+ * (Blend allows an auction once liabilities/l exceed collateral·c), so the average
+ * sale price must stay ≥ P·f. Bids above P·f build a surplus that bids below it
+ * can draw down — but only up to the auction price P/premium: above it the
+ * liquidator, not the pool, keeps the difference (Q9, MAPTLE.md §12).
  */
 export function liquidationLimit(r: ReserveRisk): number {
   const floor = r.fairPrice * effectiveFactor(r);
+  const auctionPrice = r.fairPrice / liquidationPremium(r);
   const bids = [...(r.bids ?? [])].sort((a, b) => b.price - a.price);
   let units = 0;
   let surplus = 0;
   for (const b of bids) {
     if (b.price >= floor) {
       units += b.amount;
-      surplus += b.amount * (b.price - floor);
+      surplus += b.amount * (Math.min(b.price, auctionPrice) - floor);
     } else {
       const take = Math.min(b.amount, surplus / (floor - b.price));
       units += take;

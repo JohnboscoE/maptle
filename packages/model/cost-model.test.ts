@@ -141,7 +141,7 @@ test('safe anchored cap = 1/(c·l) − 1', () => {
 
 // ---------------------------------------------------------------- safe listing
 
-import { safeListing, liquidationLimit } from './cost-model.ts';
+import { safeListing, liquidationLimit, liquidationPremium } from './cost-model.ts';
 
 const thinBids = [
   { price: 1.04, amount: 10 },
@@ -172,11 +172,35 @@ test('L3 — anchored but loose (+200%): manipulation caps the listing below liq
 });
 
 test('liquidation limit: bids above the floor are all sellable; below-floor bids draw on the surplus', () => {
-  // floor = 1.05 × 0.855 = 0.89775; first three bids are above it
+  // floor = 1.05 × 0.855 = 0.89775; first three bids are above it.
+  // Blend's auction pays the liquidator a premium: at block 200 it takes collateral at P / premium,
+  // premium = 1 + (1 − 0.855)/2 = 1.0725, so P / premium = 0.979021. The surplus above that price
+  // is the liquidator's, not the pool's: the 1.04 and 1.00 bids count only up to 0.979021.
+  const auction = 1.05 / 1.0725;
   const above = 10 + 50 + 100;
-  const surplus = 10 * (1.04 - 0.89775) + 50 * (1.00 - 0.89775) + 100 * (0.90 - 0.89775);
+  const surplus = 10 * (auction - 0.89775) + 50 * (auction - 0.89775) + 100 * (0.90 - 0.89775);
   const extra = surplus / (0.89775 - 0.50);
   assert.ok(Math.abs(liquidationLimit({ ...A, bids: thinBids }) - (above + extra)) < 1e-9);
+});
+
+test('liquidation premium follows Blend est_incentive: 1 + (1 − c·l)/2', () => {
+  // blend-contracts-v2 v2.0.0 (c19abee) pool/src/auctions/user_liquidation_auction.rs:107-125
+  assert.ok(Math.abs(liquidationPremium(A) - 1.0725) < 1e-12);
+});
+
+test('surplus above the auction price goes to the liquidator, not the pool (illustrative bids)', () => {
+  // P = 1.05, f = 0.855: floor 0.89775, auction price 1.05/1.0725. Without the cap the 2.00 bid's
+  // surplus would let the pool lean on 0.10 bids for about 23.8 units; with it, about 11.0.
+  const auction = 1.05 / 1.0725;
+  const expected = 10 + 10 * (auction - 0.89775) / (0.89775 - 0.10);
+  const got = liquidationLimit({ ...A, bids: [{ price: 2.0, amount: 10 }, { price: 0.10, amount: 1000 }] });
+  assert.ok(Math.abs(got - expected) < 1e-9, `${got} vs ${expected}`);
+});
+
+test('bids between the floor and the auction price are unaffected by the premium (illustrative bids)', () => {
+  const bids = [{ price: 0.95, amount: 100 }, { price: 0.5, amount: 1000 }];
+  const expected = 100 + 100 * (0.95 - 0.89775) / (0.89775 - 0.5);
+  assert.ok(Math.abs(liquidationLimit({ ...A, bids }) - expected) < 1e-9);
 });
 
 test('no bids: nothing is safely liquidatable', () => {

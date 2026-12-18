@@ -313,7 +313,7 @@ Valid only for a cap anchored to an **independent** price.
 - Anchored guard: `min over k ≤ k_max of CoM(k) / (P·(k·f − 1))`, skipping any `k` where even the liquidity-limited loss `L·(1 − 1/(k·f))` is below `CoM(k)`.
 - No guard or self-referential guard: no supply cap helps (an attacker deposits a sliver at a huge `k`). The only safe lever is pool liquidity: **max safe liquidity = cost to clear every honest ask.**
 
-**Liquidation limit (units):** sell seized collateral into bids from the top down. At the liquidation threshold, debt ≈ value × `f`, so the average sale price must stay ≥ `P·f`. Bids above that floor build a surplus that bids below it can draw down.
+**Liquidation limit (units):** sell seized collateral into bids from the top down. At the liquidation threshold, debt ≈ value × `f`, so the average sale price must stay ≥ `P·f`. Bids above that floor build a surplus that bids below it can draw down, but only up to Blend's auction price `P/premium`, with `premium = 1 + (1 − f)/2`: above it the liquidator keeps the difference, not the pool (Q9).
 
 **Safe listing size** = `min(manipulation limit, liquidation limit)`, reported with whichever limit binds.
 
@@ -329,7 +329,7 @@ Valid only for a cap anchored to an **independent** price.
 | Deep ladder, no guard | OK | $100.5M to extract $2.0M |
 | Medium ladder, no guard | WATCH | $5.0M to extract $2.0M |
 | Thin book + thin bids, 10% vs previous window | — | **Safe listing: $0.** Pool liquidity above $5.20 is drainable |
-| Thin book + thin bids, 10% anchored | — | **Safe listing: ~$186**, limited by liquidation depth |
+| Thin book + thin bids, 10% anchored | — | **Safe listing: ~$181**, limited by liquidation depth |
 
 The last row is the core finding: **even with a perfect oracle, a thin market can only back a tiny amount of collateral.** Fixing the oracle does not close the RWA gap by itself; market depth does.
 
@@ -430,7 +430,7 @@ State these in the README. A stated limit is more credible than one a judge find
 - **Fair price is a judgment input.** The source is shown per asset.
 - **Fees are ignored**, which understates attack cost. This errs towards flagging too much.
 - **Holding time and timing risk** between oracle windows are not modelled.
-- **Liquidation incentives and auction discounts** are simplified to a floor of `P·f`. To be checked against Blend's auction mechanics.
+- **Liquidation** uses Blend's auction terms (Q9): the floor `P·f`, and the liquidator's premium `1 + (1 − f)/2` at block 200 of the auction. Not modelled: the oracle price moving during an auction (up to 400 blocks), liquidator margin, and several collaterals at once. The liquidator's sale into SDEX is a separate transaction from the auction fill.
 - **Single collateral, single borrowed asset** per calculation. Cross-collateral positions are not modelled.
 - **Order book snapshot.** Depth changes; every output carries the ledger it was read at.
 - **AMM reserves** are excluded from cost until CAP-38 behaviour is verified.
@@ -524,7 +524,7 @@ Run Dec 17 against mainnet (ledgers ~66,034,760 to ~66,034,930).
 | Q6 | Does Reflector repeat the last price in an empty window? | ⬜ Open | `emptyWindowsRepeat` |
 | Q7 | Did Blend's oracle wrapper change after Feb 22? What does `max_dev` compare against? | ✅ Closed from source. Both deployed wrappers are verified builds: wasm `8cf43882…` = `yieldblox/oracle-aggregator` v2.0.0 (YieldBloxV2), wasm `41df0489…` = `blend-capital/oracle-aggregator` v2.0.0 (v2.1 pool, FixedV2). The release wasm's sha256 equals the on-chain hash, `contractmeta` `source_repo` agrees, and neither exports an upgrade function, so the code has not changed. Both compare the latest Reflector price with the **previous** one (YieldBlox: `prices(asset, 4)`, first vs second; Blend: previous available round). The guard is self-referential: a manipulated price must hold for **2 consecutive windows**. YieldBloxV2 still has `max_dev` 10 for USTRY and CETES | Guard = `self`, `windows: 2` for known builds; an unknown wasm is labelled unverified. The anchored guard is shown only as a hypothetical fix |
 | Q8 | Do DEX offers cross liquidity pools (CAP-38)? | ⬜ Open | Whether AMM depth counts |
-| Q9 | How do Blend liquidation auctions price collateral? | ⬜ Open | Liquidation floor |
+| Q9 | How do Blend liquidation auctions price collateral? | ✅ Closed Dec 18 from source. Both pools run pool wasm `a41fc53d…`, the `blend-contracts-v2` v2.0.0 release (commit `c19abee`), so V2 and v2.1 auctions are identical. An auction is allowed once liabilities/l exceed collateral·c (`user_liquidation_auction.rs:49-52`). The lot is worth premium × the debt at the oracle price, premium = 1 + (1 − c·l)/2 (`:107-125`). Dutch schedule (`auction.rs:209-226`): the lot grows 0.5% per block to block 200, then the bid falls 0.5% per block to 0 at block 400. Bad debt goes to the backstop, then to lenders. Liquidations still work in an On-Ice pool | `liquidationLimit` caps each bid's contribution at `P/premium`: the surplus above it is the liquidator's. CETES→USDC anchored what-if: about −6.5% (estimate on the Dec 18 book; exact figure in the next attested scan) |
 | Q10 | Fair-price source per asset | 🟡 Reflector `lastprice` works as a stand-in (USTRY $1.0817). RedStone or NAV not yet read | `P` |
 | Q11 | Templar Precept factory address and interface | ⬜ Open | Second protocol |
 | Q12 | Do any Blend pools list RWAs as live collateral? *(new)* | ❌ None found. YieldBloxV2 has USTRY and CETES at `c_factor` 0 | Output is a what-if listing calculator (§3) |

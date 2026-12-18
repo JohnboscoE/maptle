@@ -144,7 +144,7 @@ AGENTS.md            notes for coding agents working on this repo
 
 - **Fair price is an input.** It's Reflector's latest price, not issuer NAV or an independent feed (open question Q10). Every result names its source.
 - **Fees are ignored**, which understates the cost of an attack. MAPTLE errs towards flagging too much.
-- **Liquidation is simplified** to a floor price of `P·c·l`; Blend's auction mechanics aren't modelled yet (Q9).
+- **Liquidation follows Blend's auction terms** (the floor `P·c·l` and the liquidator's premium), read from the deployed contract's source. Not modelled: the price moving during an auction, and several collaterals at once.
 - **Empty oracle windows** are assumed to repeat the last price; not yet verified (Q6).
 - **One collateral and one borrowed asset** per calculation. Cross-collateral positions aren't modelled.
 - **Order books change.** Each result is a snapshot at its ledger.
