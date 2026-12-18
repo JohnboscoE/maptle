@@ -57,7 +57,7 @@ test('entries encode as contracttype values: sorted field symbols, enums as [var
 test('replay: the deployed registry returns exactly the risk we encode, stamped with the attested snapshot', () => {
   const rec = JSON.parse(readFileSync(new URL('../fixtures/registry-testnet-2026-12-17.json', import.meta.url), 'utf8'));
   const atts = JSON.parse(readFileSync(new URL('../../../snapshots/attestations.json', import.meta.url), 'utf8'));
-  const sha = atts[atts.length - 1].sha256;
+  const sha = atts.find((a: any) => a.ledger === snap.ledger).sha256;   // the attestation of the recorded publication's scan
 
   const latest = scValToNative(xdr.ScVal.fromXDR(rec.latest.xdr, 'base64'));
   assert.equal(Buffer.from(latest.snapshot).toString('hex'), sha);
