@@ -3,7 +3,7 @@ import { ExternalLink, FileCheck2, Info, Landmark, ShieldCheck } from 'lucide-re
 import { GlassSidebar, type SidebarGroup } from '@/components/ui/liquid-glass-expandable-sidebar';
 import { cn } from '@/lib/utils';
 import {
-  snapshot, attestation, registry, lines, poolName, protocolLabel, isTemplar, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
+  snapshot, attestation, registry, lines, poolName, protocolLabel, isTemplar, isUsdc, poolStatus, usd, BINDING, short, explorer, type Line, type Pool, type Row,
 } from './data';
 
 import { AttackSequence } from './components/attack-sequence';
@@ -40,7 +40,7 @@ function Scenario({ row }: { row: Row }) {
 }
 
 function PoolTable({ pool, all }: { pool: Pool; all: boolean }) {
-  const rows = lines(pool.id).filter(l => all || l.today.debt.code === 'USDC');
+  const rows = lines(pool.id).filter(l => all || isUsdc(l.today.debt));
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[760px] border-collapse text-left text-[0.9375rem]">

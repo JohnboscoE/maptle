@@ -17,6 +17,13 @@ export interface Row {
 export interface Pool { id: string; version: string; status: number | null; foundVia: string[]; reserves: string[] }
 export interface Snapshot { ledger: number; ledgerClosedAt?: string; pools: Pool[]; results: Row[] }
 
+/**
+ * USDC by issuer, never by code (copycat issuers exist). Circle's issuer, as read on chain from the
+ * SAC name() of a reserve in every scanned pool (MAPTLE.md §6).
+ */
+export const USDC_ISSUER = 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN';
+export const isUsdc = (a: Asset) => a.code === 'USDC' && a.issuer === USDC_ISSUER;
+
 export const attestation = attestations[attestations.length - 1];
 /** The registry contract, if this snapshot has been published to it. */
 export const registry = registryLog.publications.some(p => p.sha256 === attestation.sha256)

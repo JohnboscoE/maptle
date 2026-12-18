@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { snapshot, poolName, usd, deviationCheck, type Row } from '../data';
+import { snapshot, poolName, usd, deviationCheck, isUsdc, type Row } from '../data';
 
 gsap.registerPlugin(useGSAP);
 
@@ -23,7 +23,7 @@ function pickCase() {
   const rows = snapshot.results;
   const ratio = (r: any) => r.extractableUsd / Math.max(r.costUsd, 1);
   const today = rows
-    .filter(r => r.guardTarget === 'self' && r.tier === 'CRITICAL' && r.debt.code === 'USDC'
+    .filter(r => r.guardTarget === 'self' && r.tier === 'CRITICAL' && isUsdc(r.debt)
       && typeof (r as any).extractableUsd === 'number' && deviationCheck(r) !== 'none')
     .sort((a, b) => ratio(b) - ratio(a))[0] as (Row & Record<string, any>) | undefined;
   if (!today) return null;
