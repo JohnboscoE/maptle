@@ -5,3 +5,5 @@ snapshots/*.tmp
 packages/registry/target/
 apps/web/dist/
 *.tsbuildinfo
+
+.vercel
