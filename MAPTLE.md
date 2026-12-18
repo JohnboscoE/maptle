@@ -57,7 +57,7 @@ MAPTLE reads live Stellar order books and lending-pool configurations and comput
 | Pool discovery | ✅ `packages/reader` (`discoverPools`): backstop reward zones + Blend's published list, each verified with `is_pool`. Finds 3 V2/v2.1 pools. Factory storage can't enumerate pools (Q2) |
 | Pool / reserve / oracle reader | ✅ `packages/reader`: pool config and reserves, oracle wrapper config, Reflector prices. 50 tests against a recorded mainnet snapshot |
 | Order book reader (asks + bids) | ✅ `packages/reader` (`decodeOrderBook`): drops zero-price dust, converts bids to units |
-| End-to-end scoring | ✅ `npm start` scans every discovered pool (142 results, ~40 s), prints a report and writes `snapshots/latest.json`. Full-depth books via `/offers` paging. Disclosure gate blocks the snapshot on any live CRITICAL/HIGH |
+| End-to-end scoring | ✅ `npm start` scans every discovered pool (146 results from 8 pools, about a minute), prints a report and writes `snapshots/latest.json`. Full-depth books via `/offers` paging. Disclosure gate blocks the snapshot on any live CRITICAL/HIGH |
 | On-chain artifact (attestation or registry contract) | ✅ Floor shipped Dec 17: `npm run attest` publishes a testnet attestation of the snapshot; `npm run verify` checks it. First: tx `0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a` (snapshot of mainnet ledger 66,041,085). Latest (Dec 18, 8 pools incl. Templar): tx `45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc` (ledger 66,064,738), 73 registry records. ✅ Registry contract deployed Dec 17: `CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4` on testnet, 71 records of that snapshot, all verified (`npm run registry:verify`) |
 | Web UI | ⬜ Not started |
 | Real (non-illustrative) numbers | ✅ One reserve scored end to end from live data (`scripts/e2e-one-reserve.ts`, §8) |
@@ -556,7 +556,7 @@ maptle/
 ```bash
 # Node ≥ 22.6 (type stripping). Works in Git Bash or WSL.
 npm install
-npm start                    # live mainnet scan (~40 s) → report → snapshots/latest.json
+npm start                    # live mainnet scan (about a minute) → report → snapshots/latest.json
 SNAPSHOT_ONLY=1 npm start    # report from the bundled snapshot, no network
 npm test                     # 150 tests, offline (recorded mainnet and testnet fixtures)
 cd packages/reader && npm run record   # re-record the fixture from mainnet

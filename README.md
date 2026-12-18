@@ -96,7 +96,7 @@ The mainnet pools, oracles and assets MAPTLE reads, with where each ID came from
 
 ## How to run
 
-Needs Node 22.6 or later and a POSIX shell (Linux, macOS, WSL or Git Bash). Tested from a fresh clone in Git Bash on Windows.
+Needs Node 22.6 or later and a POSIX shell (Linux, macOS, WSL or Git Bash). Tested from a fresh clone in Git Bash on Windows (Dec 18: clone to first live report in about 4½ minutes, most of it `npm install`).
 
 ```bash
 git clone https://github.com/JohnboscoE/maptle.git
@@ -105,7 +105,7 @@ npm install
 npm start
 ```
 
-`npm install` takes one to three minutes: it also installs the web page's build tools. `npm start` then scans mainnet (about 40 seconds), prints a report and overwrites `snapshots/latest.json` with the new scan, so `git status` shows that file changed. If the network fails it falls back to the bundled scan and says so.
+`npm install` takes one to three minutes: it also installs the web page's build tools. `npm start` then scans mainnet (about a minute: 8 pools), prints a report and overwrites `snapshots/latest.json` with the new scan, so `git status` shows that file changed. If the network fails it falls back to the bundled scan and says so.
 
 | Command | What it does |
 |---|---|

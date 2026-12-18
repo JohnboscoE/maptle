@@ -31,7 +31,7 @@ if (process.env.SNAPSHOT_ONLY === '1') {
 } else {
   const rpcUrl = process.env.RPC_URL || DEFAULT_RPC;
   const horizonUrl = process.env.HORIZON_URL || DEFAULT_HORIZON;
-  console.log(`Scanning Stellar mainnet (RPC ${rpcUrl}, Horizon ${horizonUrl}). Takes about 40 seconds...\n`);
+  console.log(`Scanning Stellar mainnet (RPC ${rpcUrl}, Horizon ${horizonUrl}). Takes about a minute...\n`);
   try {
     snap = await scanAll(liveChain(rpcUrl), liveHorizon(horizonUrl));
     live = true;
