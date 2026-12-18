@@ -55,12 +55,16 @@ function PoolTable({ pool, all }: { pool: Pool; all: boolean }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ key, today, anchored }: Line) => (
+          {rows.map(({ key, today, anchored, check }: Line) => (
             <tr key={key} className="border-b border-border/70 align-baseline">
               <th scope="row" className="py-2.5 pr-4 font-semibold">{today.collateral.code} → {today.debt.code}</th>
               <td className="py-2.5 pr-4"><Scenario row={today} /></td>
               <td className="py-2.5 pr-4"><Tier row={today} /></td>
-              <td className="py-2.5 pr-4"><Tier row={anchored} /></td>
+              <td className="py-2.5 pr-4">
+                {check === 'none'
+                  ? <span className="text-muted-foreground">No check to anchor</span>
+                  : <Tier row={anchored} />}
+              </td>
               <td className="py-2.5 pr-4 text-right">{usd(today.safeUsd)}</td>
               <td className="py-2.5">{BINDING[today.binding]}</td>
             </tr>
@@ -186,9 +190,12 @@ export default function App() {
         ))}
 
         <p className="mt-8 max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
-          Today's oracle guard compares each price with the previous one, so it limits how fast a price
-          moves, not how far. An anchored guard compares it with an independent price; no deployed pool has
-          one yet. "What if" rows are hypothetical: the pool does not list the asset at that factor.
+          Where an asset has a deviation check today, the oracle compares each price with the previous one,
+          so the check limits how fast a price moves, not how far. An anchored guard would compare each price
+          with an independent one, at the same limit; no deployed pool has one yet. Where the oracle has no
+          deviation check for an asset, there is nothing to anchor: the pool would first need to add a check,
+          so those rows say "No check to anchor" instead of a rating. "What if" rows are hypothetical: the
+          pool does not list the asset at that factor.
         </p>
 
         <section id="verify" aria-labelledby="verify-title" className="mt-16 max-w-[72ch] scroll-mt-6">

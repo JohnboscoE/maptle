@@ -8,18 +8,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { snapshot, poolName, usd, type Row } from '../data';
+import { snapshot, poolName, usd, deviationCheck, type Row } from '../data';
 
 gsap.registerPlugin(useGSAP);
 
 type Scene = 'today' | 'anchored';
 
-/** The showcase: among critical pairs borrowing USDC (plainest to read), the best return on the attack. */
+/**
+ * The showcase: among critical pairs borrowing USDC (plainest to read), the best return on the attack.
+ * Only assets whose oracle has a deviation check: without one there is nothing to anchor, so the
+ * anchored scene would not be what the scan modelled.
+ */
 function pickCase() {
   const rows = snapshot.results;
   const ratio = (r: any) => r.extractableUsd / Math.max(r.costUsd, 1);
   const today = rows
-    .filter(r => r.guardTarget === 'self' && r.tier === 'CRITICAL' && r.debt.code === 'USDC' && typeof (r as any).extractableUsd === 'number')
+    .filter(r => r.guardTarget === 'self' && r.tier === 'CRITICAL' && r.debt.code === 'USDC'
+      && typeof (r as any).extractableUsd === 'number' && deviationCheck(r) !== 'none')
     .sort((a, b) => ratio(b) - ratio(a))[0] as (Row & Record<string, any>) | undefined;
   if (!today) return null;
   const anchored = rows.find(r => r.guardTarget === 'anchored' && r.pool === today.pool && r.scenario === today.scenario

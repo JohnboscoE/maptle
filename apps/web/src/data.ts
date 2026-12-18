@@ -12,6 +12,7 @@ export interface Row {
   scenario: 'actual' | 'what-if'; cFactor: number; guardTarget: 'self' | 'anchored';
   priceSource: string; tier: string; status: string;
   safeUsd: number | 'unbounded'; binding: 'manipulation' | 'liquidation' | 'not-collateral';
+  assumptions: string[];
 }
 export interface Pool { id: string; version: string; status: number | null; foundVia: string[]; reserves: string[] }
 export interface Snapshot { ledger: number; ledgerClosedAt?: string; pools: Pool[]; results: Row[] }
@@ -24,8 +25,31 @@ const path = Object.keys(files).find(p => p.endsWith(`/${attestation.ledger}.jso
 if (!path) throw new Error(`attested snapshot ${attestation.file} is missing`);
 export const snapshot = files[path];
 
+/**
+ * Does the pool's oracle wrapper have a deviation check (max_dev) for this collateral?
+ *
+ * The snapshot does not store max_dev as a number. The only record of it is the assumption
+ * line that packages/reader/src/assess.ts writes on every row: "wrapper max_dev 0 read as no
+ * deviation check — …" when there is none, "wrapper max_dev 10% compares …" when there is one.
+ * This is the one place the page reads that text; if assess.ts changes the wording, change the
+ * patterns here. 'unknown' (no line matched) is shown like a guarded row.
+ *
+ * Why it matters: the anchored reading keeps the asset's own max_dev. With max_dev 0 there is
+ * nothing to anchor, so both readings are the same row and the anchored tier means nothing.
+ */
+export type DeviationCheck = 'none' | 'present' | 'unknown';
+
+const NO_CHECK = /^wrapper max_dev 0 read as no deviation check\b/;
+const HAS_CHECK = /^(wrapper max_dev [\d.]+% |HYPOTHETICAL: guard anchored )/;
+
+export function deviationCheck(row: Pick<Row, 'assumptions'>): DeviationCheck {
+  if (row.assumptions.some(a => NO_CHECK.test(a))) return 'none';
+  if (row.assumptions.some(a => HAS_CHECK.test(a))) return 'present';
+  return 'unknown';
+}
+
 /** One line of the table: a (collateral, debt, scenario) under both readings of the guard. */
-export interface Line { key: string; today: Row; anchored: Row }
+export interface Line { key: string; today: Row; anchored: Row; check: DeviationCheck }
 
 export function lines(poolId: string): Line[] {
   const byKey = new Map<string, Partial<Line>>();
@@ -36,7 +60,9 @@ export function lines(poolId: string): Line[] {
     if (r.guardTarget === 'self') l.today = r; else l.anchored = r;
     byKey.set(key, l);
   }
-  return [...byKey.values()].filter((l): l is Line => !!l.today && !!l.anchored);
+  return [...byKey.values()]
+    .filter((l): l is Omit<Line, 'check'> => !!l.today && !!l.anchored)
+    .map(l => ({ ...l, check: deviationCheck(l.today) }));
 }
 
 // Blend pool status codes (blend-contracts-v2 pool/src/pool/status.rs); above 1 disables borrowing.
