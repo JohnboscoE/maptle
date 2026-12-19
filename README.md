@@ -78,7 +78,7 @@ One caveat on the "anchored" reading: it keeps each asset's own `max_dev`. Where
 Each scan is published on Stellar testnet twice:
 
 1. **Attestation.** One transaction per scan. Its memo is the SHA-256 of the scan file, byte for byte, and its data entries hold one hash per pool. `npm run verify` recomputes every hash and compares it with the transaction. Change one number in a pool's results and that pool's hash fails, and no other.
-2. **Risk registry.** A Soroban contract ([`packages/registry`](packages/registry)) holds one record per pool, collateral, borrowed asset and scenario: the tier, safe size and binding limit under today's guard and under the anchored fix, the safe anchored cap, the collateral factor and whether the DEX prices the asset. Each record is stamped with the mainnet ledger and the same SHA-256. Other contracts and apps read it with `get_current(key)`; `latest()` says which scan is current. The contract has no upgrade function. `npm run registry:verify` reads every record back and compares it with the scan file.
+2. **Risk registry.** A Soroban contract ([`packages/registry`](packages/registry)) holds one record per pool, collateral, borrowed asset and scenario: the tier, safe size and binding limit under today's guard and under the anchored fix, the safe anchored cap, the collateral factor and whether the DEX prices the asset. Each record is stamped with the mainnet ledger and the same SHA-256. Other contracts and apps read it with `get_current(key)`; `latest()` says which scan is current. The contract has no upgrade function. `npm run registry:verify` reads every record back and compares it with the scan file. One key, the registry's admin, publishes every record (handing it over needs both the old and the new key), so a record on its own proves only that this key wrote it. Checking it against the attested scan is what ties it to the data.
 
 | What | Testnet ID |
 |---|---|
@@ -142,6 +142,7 @@ packages/registry/   the Soroban risk registry contract (Rust)
 apps/web/            the web page (React, Vite, Tailwind)
 snapshots/           scan files, attested copies and their testnet transactions
 scripts/             the day-one probe scripts that established how to read each contract
+docs/                the demo video shot list
 MAPTLE.md            design document: model, decisions, open questions, sources
 AGENTS.md            notes for coding agents working on this repo
 ```
