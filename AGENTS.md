@@ -34,7 +34,7 @@ Hackathon: Stellar Hacks: Full Orbit. Deadline Dec 29 2026; **target submission 
 
 - John develops on **Windows with WSL or Git Bash**. Prefer WSL for anything Node/Rust.
 - Node **≥ 22.6** (TypeScript type stripping). Check with `node --version`.
-- From the repo root: `npm install`, then `npm start` (live scan, about a minute; `SNAPSHOT_ONLY=1` for offline) and `npm test` (150 tests, no network). After a clean scan: `npm run attest` (testnet, needs `ATTEST_SECRET` in `.env`; `npm run attest:keygen` makes one) and `npm run verify`.
+- From the repo root: `npm install`, then `npm start` (live scan, about a minute; `SNAPSHOT_ONLY=1` for offline) and `npm test` (152 tests, no network). After a clean scan: `npm run attest` (testnet, needs `ATTEST_SECRET` in `.env`; `npm run attest:keygen` makes one) and `npm run verify`.
 - **The Windows clock on John's machine was ~3 h behind (Dec 17).** Never date anything from the local clock: use the ledger close time (`ledgerClosedAt`) or Horizon's time.
 - Reader tests replay `packages/reader/fixtures/`. Never call the network from a test: add data by re-recording (`npm run record` in `packages/reader`).
 - TypeScript runs by type stripping: use `import type` for types, `.ts` extensions in imports, no enums or parameter properties.

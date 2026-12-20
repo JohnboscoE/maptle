@@ -558,7 +558,7 @@ maptle/
 npm install
 npm start                    # live mainnet scan (about a minute) → report → snapshots/latest.json
 SNAPSHOT_ONLY=1 npm start    # report from the bundled snapshot, no network
-npm test                     # 150 tests, offline (recorded mainnet and testnet fixtures)
+npm test                     # 152 tests, offline (recorded mainnet and testnet fixtures)
 cd packages/reader && npm run record   # re-record the fixture from mainnet
 ```
 

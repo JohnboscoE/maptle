@@ -54,8 +54,8 @@ Still for you:
 
 ## Shot 5 — Check it yourself (2:15–2:45)
 
-**Screen:** stellar.expert, attestation tx `45696485…b9bc` (show the hash memo) → terminal `npm run verify` → `npm test` (150 pass) → registry contract page `CDMJSW…NKE4`.
-**Say:** "Every scan is published on Stellar testnet. The transaction's memo is the SHA-256 of the scan file, and `npm run verify` recomputes it. The risk registry holds one record per pool and collateral that other contracts can read. A hundred and fifty tests run offline against recorded responses."
+**Screen:** stellar.expert, attestation tx `45696485…b9bc` (show the hash memo) → terminal `npm run verify` → `npm test` (152 pass) → registry contract page `CDMJSW…NKE4`.
+**Say:** "Every scan is published on Stellar testnet. The transaction's memo is the SHA-256 of the scan file, and `npm run verify` recomputes it. The risk registry holds one record per pool and collateral that other contracts can read. A hundred and fifty-two tests run offline against recorded responses."
 (`npm run registry:verify` takes about a minute; cut it, or skip it.)
 
 ## Shot 6 — Close (2:45–3:00)
