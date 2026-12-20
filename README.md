@@ -75,6 +75,22 @@ One caveat on the "anchored" reading: it keeps each asset's own `max_dev`. Where
 
 ## Check the numbers yourself
 
+### Claims you can check
+
+| Claim | How to check it |
+|---|---|
+| The scan file is the one published on testnet | No install: **Verify in your browser** on [the live site](https://maptle.vercel.app/#verify) hashes the file in your browser and checks it against the transaction on Horizon testnet. From a clone: `npm run verify` recomputes its SHA-256 and compares it with the memo of tx [`45696485…`](https://stellar.expert/explorer/testnet/tx/45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc) |
+| No pool's results were changed after publishing | Either of the above: the transaction holds one hash per pool, and each is recomputed |
+| The registry contract holds the same readings | `npm run registry:verify` reads all 73 records back and compares them with the scan file |
+| No live pool scores CRITICAL or HIGH | `npm start` exits with code 3 and writes no scan file if one does. Offline: the `disclosure gate` test in [`replay-2026-12-18.test.ts`](packages/reader/test/replay-2026-12-18.test.ts) |
+| CETES what-if: about $269 takes $14,806; anchored, about $282,175 is safe | `SNAPSHOT_ONLY=1 npm start` prints the row from the attested scan; the row is also in [`snapshots/attested/66064738.json`](snapshots/attested/66064738.json) |
+| USPC is accepted at 0.9 and its DEX book has no bids | The USPC row in the same file: `cFactor` 0.9, `bidLevels` 0, and the Horizon order-book URL it read in `provenance.orderBook` |
+| The oracle code is the published code | Each row records the deployed wasm hash (`provenance.oracleWrapperWasm`, `reflectorWasm`); the verified hashes and their sources are in [`known.ts`](packages/reader/src/known.ts) and [`MAPTLE.md` §12](MAPTLE.md#12-day-1-verification-checklist) (Q6, Q7) |
+| The Templar pools are real Templar pools | Each is confirmed by its own factory's `is_pool` on chain: the `discovery` test in [`replay-2026-12-18.test.ts`](packages/reader/test/replay-2026-12-18.test.ts) |
+| The tests need no network | `npm test`: 152 tests replay recorded mainnet and testnet responses |
+
+### How a scan is published
+
 Each scan is published on Stellar testnet twice:
 
 1. **Attestation.** One transaction per scan. Its memo is the SHA-256 of the scan file, byte for byte, and its data entries hold one hash per pool. `npm run verify` recomputes every hash and compares it with the transaction. Change one number in a pool's results and that pool's hash fails, and no other.
@@ -111,7 +127,7 @@ npm start
 |---|---|
 | `npm start` | Live mainnet scan and report |
 | `SNAPSHOT_ONLY=1 npm start` | Report from the bundled scan, no network, nothing written. In PowerShell: `$env:SNAPSHOT_ONLY=1; npm start` |
-| `npm test` | 150 tests, offline: they replay recorded mainnet and testnet responses |
+| `npm test` | 152 tests, offline: they replay recorded mainnet and testnet responses |
 | `npm run verify` | Check the attested scan against its testnet transaction |
 | `npm run registry:verify` | Check every registry record against the scan file (about a minute: it reads 73 records from testnet) |
 | `npm run web` | The web page, locally |
@@ -133,6 +149,20 @@ To publish your own attestation (`npm run attest`) or registry records (`npm run
 
 `npm start` exits with code 3, and writes nothing, if a live configuration scores CRITICAL or HIGH (see [Responsible disclosure](#responsible-disclosure)).
 
+## Remove a Stellar piece and it stops
+
+| Piece | What MAPTLE uses it for | Code |
+|---|---|---|
+| Soroban RPC (mainnet) | Pool settings and reserves, oracle wrapper settings, deployed wasm hashes, factory `is_pool` checks | [`source.ts`](packages/reader/src/source.ts), [`pool.ts`](packages/reader/src/pool.ts), [`oracle.ts`](packages/reader/src/oracle.ts) |
+| Horizon (mainnet) | Full-depth order books (`/offers`, paged) and ledger close time | [`book.ts`](packages/reader/src/book.ts), [`orderbook.ts`](packages/reader/src/orderbook.ts) |
+| Stellar DEX | The market being measured: asks set the cost of manipulation, bids set how much a liquidation can sell | [`cost-model.ts`](packages/model/cost-model.ts) |
+| Reflector (SEP-40) | The oracle under assessment for DEX-priced assets; its build is checked by wasm hash | [`oracle.ts`](packages/reader/src/oracle.ts), [`known.ts`](packages/reader/src/known.ts) |
+| RedStone (SEP-40) | The fair price each result is measured against | `chooseFairPrice` in [`oracle.ts`](packages/reader/src/oracle.ts) |
+| Blend V2 and v2.1 | Three pools: collateral factors, pool status, the liquidation auction's terms | [`pool.ts`](packages/reader/src/pool.ts), `liquidationPremium` in [`cost-model.ts`](packages/model/cost-model.ts) |
+| Templar Precept | Five more pools, with oracle adapters that point at off-chain feeds | [`pool.ts`](packages/reader/src/pool.ts), `readTemplarAdapter` in [`oracle.ts`](packages/reader/src/oracle.ts) |
+| Stellar testnet transactions | The attestation: memo and data entries hold the scan's hashes | [`attest.ts`](packages/reader/src/attest.ts) |
+| Soroban contract (testnet) | The risk registry other contracts can read | [`packages/registry`](packages/registry) |
+
 ## Repository
 
 ```
@@ -143,11 +173,23 @@ apps/web/            the web page (React, Vite, Tailwind)
 snapshots/           scan files, attested copies and their testnet transactions
 scripts/             the day-one probe scripts that established how to read each contract
 docs/                the demo video shot list
+JUDGING.md           where to find the evidence for each judging criterion
 MAPTLE.md            design document: model, decisions, open questions, sources
 AGENTS.md            notes for coding agents working on this repo
 ```
 
 ## What's real and what isn't
+
+| Status | What |
+|---|---|
+| **Real** | Every pool, reserve, collateral factor, oracle setting, order book and price, read from Stellar mainnet at the stated ledger. The attestation transactions and the registry contract on testnet |
+| **Recorded** | The test fixtures ([`packages/reader/fixtures/`](packages/reader/fixtures)): raw mainnet and testnet responses from Dec 17 and 18, replayed by the tests through the real code |
+| **What-if** | Rows that assume a collateral factor of 0.9 and re-enabled borrowing. No pool has those settings |
+| **Hypothetical** | The "anchored guard" column. No deployed oracle wrapper anchors to an independent price; it's shown as the fix |
+| **Illustrative** | The drawn order-book ladder in the landing animation (its numbers are real), and the model's unit-test fixtures |
+| **Not built** | Monitoring and alerts (out of scope on purpose); Blend V1 pools; the effect of AMM reserves on Reflector's price (Q15); cross-collateral positions; the price moving during an auction; a mainnet registry (testnet only) |
+
+Details:
 
 - **Real:** every pool, reserve, collateral factor, oracle setting, order book and price is read from Stellar mainnet at the stated ledger. The deployed oracle wrappers were checked against their published source: their wasm hashes match release builds of `yieldblox/oracle-aggregator` and `blend-capital/oracle-aggregator` v2.0.0 ([`MAPTLE.md` §12, Q7](MAPTLE.md#12-day-1-verification-checklist)).
 - **What-if:** rows that assume a collateral factor of 0.9 and re-enabled borrowing. No pool has those settings.
@@ -171,6 +213,11 @@ AGENTS.md            notes for coding agents working on this repo
 ## Responsible disclosure
 
 If a scan finds a live pool with real funds scoring CRITICAL or HIGH, MAPTLE writes nothing and exits. The inputs get checked by hand (a wrong decimal is likelier than a live vulnerability), the operator is contacted privately, and nothing about the pool is published until they've had time to act. The first full scan flagged 22 live configurations this way; all 22 turned out to be reader errors, fixed before anything was published ([`MAPTLE.md` §8](MAPTLE.md#8-what-works-what-is-unverified-what-fails)).
+
+## Results we corrected
+
+- **Dec 17: 22 false alarms.** The first full scan flagged 22 live configurations as CRITICAL or HIGH. All 22 were reader errors (an unpriced asset read as unguarded, a non-DEX oracle modelled as DEX-priced, borrowing-disabled pools treated as open), fixed before anything was published ([`MAPTLE.md` §8](MAPTLE.md#8-what-works-what-is-unverified-what-fails)).
+- **Dec 18: a CRITICAL row with a non-zero safe listing.** In the Dec 17 scan, AQUA's what-if row scores CRITICAL yet shows a $14,125 safe listing. The rule for max safe liquidity only looked at the cost of clearing every ask, and AQUA's book has a huge ask far above the rest. Fixed; the Dec 18 scan shows $0, and a test now checks that every CRITICAL row under an uncapped guard has a $0 safe listing. The Dec 17 file is attested, so it stays as published.
 
 ## Related work
 
