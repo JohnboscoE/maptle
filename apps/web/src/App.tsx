@@ -7,6 +7,7 @@ import {
 } from './data';
 
 import { AttackSequence } from './components/attack-sequence';
+import { VerifyInBrowser } from './components/verify-in-browser';
 
 const TIER: Record<string, { label: string; dot: string }> = {
   CRITICAL: { label: 'Critical', dot: 'bg-tier-critical' },
@@ -312,6 +313,7 @@ export default function App() {
               so other contracts and apps can read a pool's limits on chain with <code className="rounded bg-muted px-1.5 py-0.5">get_current</code>.
             </p>
           )}
+          <VerifyInBrowser />
           <p className="mt-5 leading-relaxed">
             From a clone of the repository, <code className="rounded bg-muted px-1.5 py-0.5">npm run verify</code> recomputes
             every hash and compares it with the transaction{registry && <>, and <code className="rounded bg-muted px-1.5 py-0.5">npm run registry:verify</code> reads
