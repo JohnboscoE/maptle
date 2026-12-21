@@ -77,6 +77,8 @@ One caveat on the "anchored" reading: it keeps each asset's own `max_dev`. Where
 
 ### Claims you can check
 
+We ran every check below live on Dec 21, 2026, against mainnet, testnet and the deployed site. The commands and their output are in [`docs/live-checks.md`](docs/live-checks.md).
+
 | Claim | How to check it |
 |---|---|
 | The scan file is the one published on testnet | No install: **Verify in your browser** on [the live site](https://maptle.vercel.app/#verify) hashes the file in your browser and checks it against the transaction on Horizon testnet. From a clone: `npm run verify` recomputes its SHA-256 and compares it with the memo of tx [`45696485…`](https://stellar.expert/explorer/testnet/tx/45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc) |
@@ -172,7 +174,7 @@ packages/registry/   the Soroban risk registry contract (Rust)
 apps/web/            the web page (React, Vite, Tailwind)
 snapshots/           scan files, attested copies and their testnet transactions
 scripts/             the day-one probe scripts that established how to read each contract
-docs/                the demo video shot list
+docs/                live checks with their output, and the demo video shot list
 JUDGING.md           where to find the evidence for each judging criterion
 MAPTLE.md            design document: model, decisions, open questions, sources
 AGENTS.md            notes for coding agents working on this repo
