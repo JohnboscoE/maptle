@@ -54,15 +54,15 @@ MAPTLE reads live Stellar order books and lending-pool configurations and comput
 |---|---|
 | Risk model (`cost-model.ts`) | ✅ Written, 22 unit tests passing, zero dependencies. Two bugs found on real data and fixed Dec 17 (§8) |
 | Day-1 probe | ✅ Run Dec 17 against mainnet (§12). The original `probe-stellar.mjs` does not run on `@stellar/stellar-sdk` 17; superseded by `scripts/explore2-4.mjs` |
-| Pool discovery | ✅ `packages/reader` (`discoverPools`): backstop reward zones + Blend's published list, each verified with `is_pool`. Finds 3 V2/v2.1 pools. Factory storage can't enumerate pools (Q2) |
+| Pool discovery | ✅ `packages/reader` (`discoverPools`): backstop reward zones + Blend's published list, each verified with `is_pool`. Finds 3 V2/v2.1 pools. Factory storage can't enumerate pools (Q2). Plus 5 Templar Precept pools (Dec 18) |
 | Pool / reserve / oracle reader | ✅ `packages/reader`: pool config and reserves, oracle wrapper config, Reflector prices. 50 tests against a recorded mainnet snapshot |
 | Order book reader (asks + bids) | ✅ `packages/reader` (`decodeOrderBook`): drops zero-price dust, converts bids to units |
 | End-to-end scoring | ✅ `npm start` scans every discovered pool (146 results from 8 pools, about a minute), prints a report and writes `snapshots/latest.json`. Full-depth books via `/offers` paging. Disclosure gate blocks the snapshot on any live CRITICAL/HIGH |
 | On-chain artifact (attestation or registry contract) | ✅ Floor shipped Dec 17: `npm run attest` publishes a testnet attestation of the snapshot; `npm run verify` checks it. First: tx `0d135a15febb3293f893461461ba57c621e18ec85b328a3f1fd0d33a90b6ec2a` (snapshot of mainnet ledger 66,041,085). Latest (Dec 18, 8 pools incl. Templar): tx `45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc` (ledger 66,064,738), 73 registry records. ✅ Registry contract deployed Dec 17: `CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4` on testnet, 71 records of that snapshot, all verified (`npm run registry:verify`) |
-| Web UI | ⬜ Not started |
+| Web UI | ✅ Live at https://maptle.vercel.app (`apps/web`, React + Vite): landing animation of the attack on a real reserve, pool list and reserve cards from the attested scan, attestation checked in the browser |
 | Real (non-illustrative) numbers | ✅ One reserve scored end to end from live data (`scripts/e2e-one-reserve.ts`, §8) |
 
-**Honest summary:** the maths is tested, the reader package reads everything it needs from mainnet, and one real reserve is scored end to end with every input traced. What's left is scanning every pool into a snapshot, the on-chain artifact, and the UI.
+**Honest summary (Dec 21):** every component is built. `npm test` passes 152 tests offline. The scan covers 8 mainnet pools (3 Blend, 5 Templar) and is attested on testnet, with its records in the registry contract. The web page is live. What's left: the demo video, outreach to issuers and curators, a final fresh-clone test (Dec 27) and submission (Dec 28).
 
 ---
 
