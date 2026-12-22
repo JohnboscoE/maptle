@@ -4,6 +4,8 @@
 
 MAPTLE reads Blend and Templar Precept lending pools on Stellar mainnet, the oracles that price them and the order books behind those oracles. For each collateral it works out what it would cost to push the oracle price up, what a borrower could take from the pool if they did, and the largest listing the market can safely back.
 
+It is for pool operators and curators choosing a collateral factor or supply cap, and for asset issuers asking how much of their token a pool can take. They already know what a collateral factor and an oracle are. MAPTLE is a read-only calculator: it doesn't monitor prices, block trades or move funds.
+
 - **Live site:** https://maptle.vercel.app (shows the latest attested scan)
 - **Registry contract (testnet):** [`CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4`](https://stellar.expert/explorer/testnet/contract/CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4)
 - **Attestation (testnet):** tx [`45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc`](https://stellar.expert/explorer/testnet/tx/45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc) (latest scan)
@@ -114,7 +116,7 @@ The mainnet pools, oracles and assets MAPTLE reads, with where each ID came from
 
 ## How to run
 
-Needs Node 22.6 or later and a POSIX shell (Linux, macOS, WSL or Git Bash). Tested from a fresh clone in Git Bash on Windows (Dec 18: clone to first live report in about 4½ minutes, most of it `npm install`).
+Needs Node 22.6 or later and a POSIX shell (Linux, macOS, WSL or Git Bash). Tested from a fresh clone in Git Bash on Windows (Dec 21: clone to first live report in 3 min 53 s, of which `npm install` took 2 min 11 s; see [`docs/live-checks.md`](docs/live-checks.md#9-fresh-clone-of-the-public-repo)).
 
 ```bash
 git clone https://github.com/JohnboscoE/maptle.git

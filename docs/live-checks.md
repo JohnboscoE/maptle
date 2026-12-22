@@ -22,8 +22,9 @@ The test suite (`npm test`) runs offline: it replays recorded mainnet responses 
 | 6 | Registry contract check | Soroban contract on testnet | ✅ 73 of 73 records match the attested scan |
 | 7 | The web page's "Verify in your browser" | https://maptle.vercel.app + testnet | ✅ 5 of 5 checks pass on the file the live site serves |
 | 8 | Contract unit tests | Soroban test environment | ✅ 11 of 11 pass |
+| 9 | Fresh clone of the public repo, README steps only | GitHub + mainnet + testnet | ✅ Every step passed; 3 min 53 s from clone to first live report |
 
-Checks 1 and 8 run offline. All the other checks read live chains or the deployed site.
+Checks 1 and 8 run offline. Check 9 repeats the main steps from a clean clone. All the other checks read live chains or the deployed site.
 
 ---
 
@@ -233,6 +234,38 @@ test test::publish_without_auth_fails - should panic ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s
 ```
+
+## 9. Fresh clone of the public repo
+
+**What it does:** checks that a judge can run MAPTLE from the README alone. In a new, empty folder, with no `.env` and nothing from the working copy, it:
+
+1. clones the public repo (`c870cb4`, the commit before this section was added)
+2. runs `npm install`
+3. runs the tests
+4. prints the offline report
+5. runs a live scan
+6. verifies the attestations
+7. builds the web page
+
+```sh
+git clone https://github.com/JohnboscoE/maptle.git && cd maptle
+npm install
+npm test
+SNAPSHOT_ONLY=1 npm start
+npm start
+npm run verify
+npm run web:build
+```
+
+| Step | Result |
+|---|---|
+| `npm install` | 91 packages, 2 min 11 s |
+| `npm test` | 152 of 152 pass |
+| `SNAPSHOT_ONLY=1 npm start` | Prints the attested scan: ledger 66,064,738, 8 pools, no live CRITICAL or HIGH |
+| `npm start` (live) | Mainnet ledger 66,120,073, closed 2026-12-21 22:22:37 UTC: 8 pools, no live CRITICAL or HIGH |
+| Clone to first live report | 3 min 53 s |
+| `npm run verify` | Both attestations OK |
+| `npm run web:build` | Builds, exit code 0 |
 
 ---
 

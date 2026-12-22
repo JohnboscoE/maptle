@@ -17,7 +17,7 @@ Where to find the evidence for each thing a judge is likely to check. Every link
 
 - **Try it without installing anything:** https://maptle.vercel.app shows the latest attested scan, all 8 pools. Its **Verify in your browser** button hashes the scan file in your browser and checks it, and each pool's hash, against the attestation transaction on Horizon testnet.
 - **Run it:** `npm install && npm start` scans mainnet live in about a minute. `SNAPSHOT_ONLY=1 npm start` prints the attested scan with no network.
-- **Fresh-clone test (Dec 18):** clone to first live report in about 4½ minutes in Git Bash on Windows; every step passed ([`README.md`](README.md#how-to-run)).
+- **Fresh-clone test (Dec 21):** clone of the public repo to first live report in 3 min 53 s in Git Bash on Windows; every step passed ([`docs/live-checks.md`](docs/live-checks.md#9-fresh-clone-of-the-public-repo)).
 - **Live checks (Dec 21):** a live mainnet scan, both testnet attestations (checked with our code and with only `sha256sum` and `curl`), all 73 registry records, and the deployed site's verifier. Every command and its output: [`docs/live-checks.md`](docs/live-checks.md).
 - **Tests:** `npm test`, 152 tests, offline: they replay recorded mainnet responses through the real code.
 - **Real data:** 3 Blend and 5 Templar Precept pools, 146 results, each with the ledger, contracts and Horizon URLs it was read from (the `provenance` and `assumptions` of each row in [`snapshots/attested/66064738.json`](snapshots/attested/66064738.json)).

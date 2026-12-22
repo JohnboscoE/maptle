@@ -16,7 +16,7 @@ MAPTLE reads live Stellar order books and lending-pool configurations and comput
 | Submissions | Dec 14 – Dec 29, 2026 (target: submit Dec 28) |
 | Network | Stellar mainnet (reads) · testnet (on-chain artifact) |
 | Critical path language | TypeScript (Rust only for the optional registry contract) |
-| Document status | Living design doc — last updated 2026-12-17 (day-1 probe results added) |
+| Document status | Living design doc — last updated 2026-12-21 (status and rules tables brought up to date) |
 
 > **How to use this file.** It is the master document for the build. Sections marked **[internal]** are planning notes and stay out of the public README. Everything else can be copied into the README as-is.
 
@@ -446,10 +446,10 @@ State these in the README. A stated limit is more credible than one a judge find
 | Public repo with full source and clear README | GitHub, public from day 1 so commit history shows work done during the hackathon | ✅ https://github.com/JohnboscoE/maptle; `README.md` written Dec 18 |
 | README: what it does, who it is for, how to run, what is mocked | This document, trimmed | ✅ Dec 18 (`README.md`; live site https://maptle.vercel.app) |
 | **Runs on Stellar, with contract IDs or transaction hashes** | Reads mainnet **and** publishes an on-chain artifact (see below) | ✅ Registry contract and attestation on testnet, both in the README |
-| "How to run" section or `AGENTS.md`: setup, env vars (no secrets), one start command | `AGENTS.md` + README section; `npm start` | ⬜ |
-| Demo video | Optional; planned anyway (§19) | ⬜ |
+| "How to run" section or `AGENTS.md`: setup, env vars (no secrets), one start command | `AGENTS.md` + README section; `npm start` | ✅ README "How to run" and `AGENTS.md`; `npm install` then `npm start`; no key needed to run or verify |
+| Demo video | Optional; planned anyway (§19) | ⬜ Shot list in `docs/demo-video.md`; not recorded yet |
 | Only hackathon-period work is scored | All code written from Dec 14; illustrative fixtures labelled | ✅ |
-| Anything judges can't confirm counts as not done | Every number shows its inputs; offline snapshot fallback | ⬜ |
+| Anything judges can't confirm counts as not done | Every number shows its inputs; offline snapshot fallback | ✅ Every row carries its ledger, contracts and Horizon URLs; live checks with their output in `docs/live-checks.md` (Dec 21) |
 
 ### The on-chain artifact (decision gate: Dec 22)
 

@@ -221,6 +221,11 @@ export default function App() {
             can accept: before pushing the price up costs less than what a borrower could take out, and before
             liquidators would run out of buyers.
           </p>
+          <p className="mt-4 leading-relaxed">
+            It is for pool operators and curators choosing a collateral factor or supply cap, and for asset
+            issuers asking how much of their token a pool can take. MAPTLE is a read-only calculator: it doesn't
+            monitor prices, block trades or move funds.
+          </p>
           <p className="mt-4 leading-relaxed text-muted-foreground">
             Scan of Stellar mainnet ledger {snapshot.ledger.toLocaleString('en-US')}
             {closed && <>, closed {closed}</>}. {snapshot.pools.length} pools, found through Blend's backstop
