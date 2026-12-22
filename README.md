@@ -7,6 +7,7 @@ MAPTLE reads Blend and Templar Precept lending pools on Stellar mainnet, the ora
 It is for pool operators and curators choosing a collateral factor or supply cap, and for asset issuers asking how much of their token a pool can take. They already know what a collateral factor and an oracle are. MAPTLE is a read-only calculator: it doesn't monitor prices, block trades or move funds.
 
 - **Live site:** https://maptle.vercel.app (shows the latest attested scan)
+- **Demo video (1 min 58 s):** https://youtu.be/mhTtaP5kr6s
 - **Registry contract (testnet):** [`CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4`](https://stellar.expert/explorer/testnet/contract/CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4)
 - **Attestation (testnet):** tx [`45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc`](https://stellar.expert/explorer/testnet/tx/45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc) (latest scan)
 
@@ -176,7 +177,7 @@ packages/registry/   the Soroban risk registry contract (Rust)
 apps/web/            the web page (React, Vite, Tailwind)
 snapshots/           scan files, attested copies and their testnet transactions
 scripts/             the day-one probe scripts that established how to read each contract
-docs/                live checks with their output, and the demo video shot list
+docs/                live checks with their output, and the demo video's shot list
 JUDGING.md           where to find the evidence for each judging criterion
 MAPTLE.md            design document: model, decisions, open questions, sources
 AGENTS.md            notes for coding agents working on this repo

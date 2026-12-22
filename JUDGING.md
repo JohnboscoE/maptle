@@ -10,7 +10,7 @@ Where to find the evidence for each thing a judge is likely to check. Every link
 | README: what it does, who it's for, how to run, what's mocked | [`README.md`](README.md): "Why", "How to run", "What's real and what isn't" |
 | Runs on Stellar, with contract IDs or transaction hashes | Reads Stellar mainnet; publishes on testnet. Registry contract [`CDMJSWB2…NKE4`](https://stellar.expert/explorer/testnet/contract/CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4); latest attestation tx [`45696485…`](https://stellar.expert/explorer/testnet/tx/45696485a3675dff806aae41d8ff296effb3f913abb4bd3dc070ad27da29b9bc); every other hash in [`README.md`](README.md#how-a-scan-is-published) |
 | Setup, environment variables (no secrets), one start command | [`README.md`](README.md#how-to-run), [`AGENTS.md`](AGENTS.md); `npm install` then `npm start`. No key is needed to run or verify |
-| Demo video | Shot list in [`docs/demo-video.md`](docs/demo-video.md); link added to the README when uploaded |
+| Demo video | https://youtu.be/mhTtaP5kr6s (1 min 58 s); also at the top of the [`README.md`](README.md) |
 | Mocked or illustrative parts labelled | [`README.md`](README.md#whats-real-and-what-isnt): Real / Recorded / What-if / Hypothetical / Illustrative / Not built |
 
 ## Working product

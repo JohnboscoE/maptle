@@ -447,7 +447,7 @@ State these in the README. A stated limit is more credible than one a judge find
 | README: what it does, who it is for, how to run, what is mocked | This document, trimmed | ✅ Dec 18 (`README.md`; live site https://maptle.vercel.app) |
 | **Runs on Stellar, with contract IDs or transaction hashes** | Reads mainnet **and** publishes an on-chain artifact (see below) | ✅ Registry contract and attestation on testnet, both in the README |
 | "How to run" section or `AGENTS.md`: setup, env vars (no secrets), one start command | `AGENTS.md` + README section; `npm start` | ✅ README "How to run" and `AGENTS.md`; `npm install` then `npm start`; no key needed to run or verify |
-| Demo video | Optional; planned anyway (§19) | ⬜ Shot list in `docs/demo-video.md`; not recorded yet |
+| Demo video | Optional; planned anyway (§19) | ✅ https://youtu.be/mhTtaP5kr6s (1 min 58 s, Dec 22) |
 | Only hackathon-period work is scored | All code written from Dec 14; illustrative fixtures labelled | ✅ |
 | Anything judges can't confirm counts as not done | Every number shows its inputs; offline snapshot fallback | ✅ Every row carries its ledger, contracts and Horizon URLs; live checks with their output in `docs/live-checks.md` (Dec 21) |
 
