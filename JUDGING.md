@@ -33,7 +33,7 @@ Where to find the evidence for each thing a judge is likely to check. Every link
 
 - **Who it's for:** pool operators and curators deciding a supply cap, and asset issuers asking how much of their token a pool can take ([`README.md`](README.md#why)).
 - **The problem is current:** Stellar has over $5B of tokenized real-world assets, but RWA lending pools held under $2M of them earlier in the year; the February YieldBlox incident lost about $10–11M through a thin market and a self-referential guard ([`README.md`](README.md#why)).
-- **A live case:** Templar's USPC pool accepts USPC at 0.9, and its Stellar DEX book had no bids at the scanned ledger ([`README.md`](README.md#a-live-real-world-asset-uspc-on-templar)). Templar was told directly before this was submitted.
+- **A live case:** Templar's USPC pool accepts USPC at 0.9, and its Stellar DEX book had no bids at the scanned ledger ([`README.md`](README.md#a-live-real-world-asset-uspc-on-templar)). We contacted Templar privately about this reading before submitting; no reply yet as of Dec 22.
 - **Responsible by design:** a live CRITICAL or HIGH stops the scan from writing anything ([`README.md`](README.md#responsible-disclosure)).
 
 ## Code quality
