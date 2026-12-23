@@ -242,7 +242,12 @@ If a scan finds a live pool with real funds scoring CRITICAL or HIGH, MAPTLE wri
 
 ## Related work
 
-[Stellar Oracle Shield](https://communityfund.stellar.org/submissions/recQ4g4OKMNXnHQX4) monitors oracle health and adds circuit breakers. [safe-oracle](https://docs.rs/crate/safe-oracle/latest) filters prices at read time. MAPTLE does neither: it sizes how much of an asset a pool can list, from live market depth. More in [`MAPTLE.md` §5](MAPTLE.md#5-related-work-and-positioning).
+Two projects work close to MAPTLE, and the overlap is worth stating:
+
+- [Stellar Oracle Shield](https://communityfund.stellar.org/submissions/recQ4g4OKMNXnHQX4) (Sun Zu Lab, funded in SCF #43) monitors oracle health in real time and adds circuit breakers. Its readiness score draws on some of the same inputs as MAPTLE, including SDEX order-book depth, and scores each trading pair: is this price safe to act on now?
+- [safe-oracle](https://docs.rs/crate/safe-oracle/latest) wraps Reflector calls with guardrails at read time and reads liquidity snapshots from an on-chain registry. It accepts or rejects each price.
+
+MAPTLE reads the same kind of market data for a different output. It starts from one pool's own settings (collateral factor, liquidation factor, what its guard compares against, how much it can lend) and gives the largest listing that pool can safely accept, and whether the asks or the bids set that limit. Theirs work per pair or per price read, while a pool runs; MAPTLE works per pool, before a listing. More in [`MAPTLE.md` §5](MAPTLE.md#5-related-work-and-positioning).
 
 ## Licence
 
