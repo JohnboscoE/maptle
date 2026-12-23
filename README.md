@@ -6,6 +6,8 @@ MAPTLE reads Blend and Templar Precept lending pools on Stellar mainnet, the ora
 
 It is for pool operators and curators choosing a collateral factor or supply cap, and for asset issuers asking how much of their token a pool can take. They already know what a collateral factor and an oracle are. MAPTLE is a read-only calculator: it doesn't monitor prices, block trades or move funds.
 
+**What it found:** suppose `YieldBloxV2`, the pool hit in February, listed CETES at a 0.9 collateral factor, re-enabled borrowing and kept its current oracle guard. Then a price push costing about $269 would let a borrower take all $14,806 of its lendable USDC. Anchor the same 10% check to an independent price and about $282,175 becomes safe, with the bids, not the oracle, setting the limit. These are what-if rows from the attested scan of mainnet ledger 66,064,738 ([details below](#what-the-latest-scan-found)).
+
 - **Live site:** https://maptle.vercel.app (shows the latest attested scan)
 - **Demo video (1 min 58 s):** https://youtu.be/mhTtaP5kr6s
 - **Registry contract (testnet):** [`CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4`](https://stellar.expert/explorer/testnet/contract/CDMJSWB23NAJWWGO4NF7RDOW4YDCUTHOKVUGMVJJI4AN45ADXWNHNKE4)
@@ -14,6 +16,20 @@ It is for pool operators and curators choosing a collateral factor or supply cap
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit) (Dec 2026).
 
 ---
+
+## Not another oracle guard
+
+Oracle guards and monitors protect the price while a pool runs. Guards filter prices at read time (for example [safe-oracle](https://docs.rs/crate/safe-oracle/latest)), and monitors trip circuit breakers (for example [Stellar Oracle Shield](https://communityfund.stellar.org/submissions/recQ4g4OKMNXnHQX4)). MAPTLE answers the question that comes before them, when an asset is being listed: **how much of it can a pool safely accept, and does the oracle or the market set that limit?**
+
+| | Oracle guards | Oracle monitors | MAPTLE |
+|---|---|---|---|
+| When it runs | On every price read | Continuously | On demand: before listing an asset or changing a collateral factor |
+| What it answers | Is this price acceptable? | Is something going wrong now? | How big can this listing be, and what limits it? |
+| What it outputs | Accept or reject the price | An alert or a pause | A safe listing size, the limit that binds (asks or bids), and the widest safe cap for an anchored guard |
+
+They work together. A sound guard moves the limit from the oracle to market depth, and MAPTLE measures what that depth can back. For anyone building a guard, the safe anchored cap, `1/(c·l) − 1`, is the widest deviation cap under which manipulation can't pay for a given collateral.
+
+In the hackathon's list of ideas, this is *Put tokenized assets to work*, one step earlier: before a pool lends against tokenized treasuries, it has to decide how much of them it can safely accept.
 
 ## Why
 

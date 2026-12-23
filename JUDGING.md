@@ -24,6 +24,7 @@ Where to find the evidence for each thing a judge is likely to check. Every link
 
 ## Innovation
 
+- **Not another oracle guard.** Guards and monitors protect the price while a pool runs; MAPTLE sizes the listing before it happens and says which limit binds ([`README.md`](README.md#not-another-oracle-guard)).
 - **Listing size, not just a price check.** For each collateral MAPTLE gives the largest amount a pool can safely accept, and which limit binds: the asks (manipulation) or the bids (liquidation). The model is in [`packages/model/cost-model.ts`](packages/model/cost-model.ts), with formulas in [`MAPTLE.md` §7](MAPTLE.md#7-the-model).
 - **The finding:** with a sound, anchored oracle guard, the limit moves from the oracle to market depth. CETES what-if: about $269 of manipulation takes $14,806 today; anchored, about $282,175 is safe, and the bids are the limit.
 - **Read from deployed code, not docs.** Oracle wrappers and the Reflector build are identified by wasm hash against their published releases; Blend's liquidation premium comes from the deployed contract's source ([`MAPTLE.md` §12](MAPTLE.md#12-day-1-verification-checklist): Q6, Q7, Q9).
